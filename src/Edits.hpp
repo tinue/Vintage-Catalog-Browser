@@ -27,6 +27,7 @@ Value list(const QStringList& l);
 Value hardware(const Hardware& h);
 Value steps(const QList<Step>& l);
 Value documents(const QList<Document>& l);
+Value pictures(const QList<Picture>& l);
 
 // A line as it can be written: without what no kind of YAML quotes could hold.
 QString line(const QString& typed);

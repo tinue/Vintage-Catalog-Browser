@@ -240,6 +240,91 @@ private slots:
         QVERIFY(onDisk().contains("        known-problem: Slow\n        load:\n"));
         QCOMPARE(w->detail()->variant().id, "big");   // still that one
     }
+    // What Copy Screen of the emulator gives: the display in its real size, and its text.
+    static void copyScreen(QSize size, QSize dots, QPoint on) {
+        QImage i(size, QImage::Format_Grayscale8);
+        i.fill(255);
+        const double w = double(size.width()) / dots.width(), h = double(size.height()) / dots.height();
+        for (int y = int(on.y() * h) + 1; y < int((on.y() + 1) * h) - 1; ++y)
+            for (int x = int(on.x() * w) + 1; x < int((on.x() + 1) * w) - 1; ++x) i.scanLine(y)[x] = 0;
+        auto* m = new QMimeData;
+        m->setImageData(i);
+        m->setText("READY");
+        QApplication::clipboard()->setMimeData(m);
+    }
+    void pastesAScreenshot() {
+        w->select("snake");
+        button("Edit")->click();
+        QApplication::clipboard()->setText("Boa");
+        button("Paste screenshot")->click();
+        QVERIFY(says("There is no picture on the clipboard."));
+        field("Name")->selectAll();
+        QTest::keySequence(field("Name"), QKeySequence::Paste);   // text is still pasted as text
+        QCOMPARE(field("Name")->text(), "Boa");
+        field("Name")->setText("Snake");
+        QVERIFY(!w->detail()->form()->dirty());
+        copyScreen({2102, 425}, {156, 32}, {155, 31});
+        QTest::keySequence(field("Name"), QKeySequence::Paste);
+        QCOMPARE(field("Name")->text(), "Snake");
+        QVERIFY(w->detail()->form()->dirty());
+        QTRY_VERIFY(says("snake-2.png (new)"));   // there is a snake.png
+        QTRY_VERIFY(named<QLineEdit>("Caption", 1)->hasFocus());
+        button("Save")->click();
+        QVERIFY(says("It needs a caption."));
+        QVERIFY(!QFile::exists(fx->at("snake-2.png")));
+        named<QLineEdit>("Caption", 1)->setText("Game over");
+        byName("Move up", 1)->click();
+        QTest::qWait(10);
+        button("Save")->click();
+        QVERIFY(!w->detail()->form());
+        QVERIFY2(onDisk().contains("    screenshots:\n      - file: snake-2.png\n        caption: Game over\n      - "), onDisk());
+        const QImage saved(fx->at("snake-2.png"));
+        QCOMPARE(saved.size(), QSize(624, 128));
+        for (int y = 0; y < 128; ++y)
+            for (int x = 0; x < 624; ++x) QCOMPARE(qGray(saved.pixel(x, y)), x >= 620 && y >= 124 ? 30 : 225);
+        QTRY_VERIFY(says("Game over"));
+        // Out again; the file stays
+        button("Edit")->click();
+        QTRY_VERIFY(says("snake-2.png"));
+        byName("Remove from the catalog", 0)->click();
+        button("Save")->click();
+        QCOMPARE(onDisk(), Fixture::text());
+        QVERIFY(QFile::exists(fx->at("snake-2.png")));
+    }
+    void pastesForAnEdition() {
+        w->select("disk");
+        button("Edit")->click();
+        copyScreen({2457, 118}, {156, 7}, {0, 0});
+        QTest::keySequence(area("Description"), QKeySequence::Paste);
+        QTRY_VERIFY(says("started.png (new)"));
+        field("Caption")->setText("Files");
+        // It can't be written: nothing is left behind
+        fx->write("img", "in the way");
+        button("Save")->click();
+        QVERIFY(says("The file can't be written."));
+        QCOMPARE(onDisk(), Fixture::text());
+        QVERIFY(QFile::remove(fx->at("img")));
+        button("Save")->click();
+        QVERIFY2(onDisk().contains("        name: Small\n        screenshots:\n          - file: img/started.png\n            caption: Files\n"), onDisk());
+        QCOMPARE(QImage(fx->at("img/started.png")).size(), QSize(624, 28));
+        // Another picture stays as it is. With text beside it, a text field takes the text.
+        QImage photo(200, 100, QImage::Format_RGB32);
+        photo.fill(Qt::red);
+        auto* m = new QMimeData;
+        m->setImageData(photo);
+        m->setText("cells");
+        QApplication::clipboard()->setMimeData(m);
+        button("Edit")->click();
+        field("Name")->selectAll();
+        QTest::keySequence(field("Name"), QKeySequence::Paste);
+        QCOMPARE(field("Name")->text(), "cells");
+        field("Name")->setText("Disk Tool");
+        button("Paste screenshot")->click();
+        QTRY_VERIFY(says("started-2.png (new)"));
+        named<QLineEdit>("Caption", 1)->setText("A photo");
+        button("Save")->click();
+        QCOMPARE(QImage(fx->at("img/started-2.png")).pixel(5, 5), qRgb(255, 0, 0));
+    }
     void writesInstructions() {
         w->select("byhand");
         button("Instructions")->click();
@@ -705,6 +790,12 @@ private slots:
             };
             form("edit-about", "tetris", DetailPanel::About, Form::About);
             form("edit-editions", "filex", DetailPanel::About, Form::About);
+            copyScreen({2102, 425}, {156, 32}, {10, 10});
+            w->select("tetris");
+            w->detail()->begin(Form::About);
+            QTest::keySequence(field("Name"), QKeySequence::Paste);
+            shot("edit-about-pasted");
+            w->detail()->end();
             form("edit-help", "tetris", DetailPanel::Instructions, Form::Instructions);
             form("edit-help-new", "filex", DetailPanel::Instructions, Form::Instructions);
             form("edit-help-link", "tetris", DetailPanel::Instructions, Form::InstructionsLink);

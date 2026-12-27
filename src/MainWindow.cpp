@@ -412,10 +412,21 @@ void MainWindow::save() {
         if (r.fresh && QFileInfo::exists(r.file)) return detail_->setRefused(name, "There is a file with this name already.");
         if (!edits::write(r.file, r.data)) return detail_->setRefused(name, "The file can't be written.");
     }
+    QStringList made;   // the next try makes them again
+    if (r.fresh) made += r.file;
+    const auto undo = [&made] { for (const QString& f : made) QFile::remove(f); };
+    for (const auto& [file, data] : r.pictures) {
+        if (QDir().mkpath(QFileInfo(file).path()) && edits::write(file, data)) {
+            made += file;
+            continue;
+        }
+        undo();
+        return detail_->setRefused(paths::name(file), "The file can't be written.");
+    }
     Catalog result;
     QString error;
     if (!r.changes.isEmpty() && !edits::save(catalog_.file, r.changes, &result, &error)) {
-        if (r.fresh) QFile::remove(r.file);   // just made; the next try makes it again
+        undo();
         return detail_->setRefused("Changes", error);
     }
     detail_->end();

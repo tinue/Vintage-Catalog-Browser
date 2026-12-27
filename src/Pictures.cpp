@@ -38,12 +38,33 @@ static QImage dots(const QImage& picture) {
 const Shown& get(const QString& file) {
     auto& all = kept();
     if (const auto i = all.constFind(file); i != all.constEnd()) return *i;
-    Shown s;
-    s.image = QImage(file);
-    const QSize z = s.image.size();
-    s.display = !s.image.isNull() && z.width() % kDots.width() == 0 && z.width() * kDots.height() == z.height() * kDots.width();
-    if (s.display) s.image = dots(s.image);
-    return *all.insert(file, s);
+    return *all.insert(file, shown(QImage(file)));
+}
+
+Shown shown(const QImage& picture) {
+    const QSize z = picture.size();
+    if (picture.isNull() || z.width() % kDots.width() || z.width() * kDots.height() != z.height() * kDots.width()) return {false, picture};
+    return {true, dots(picture)};
+}
+
+QImage fromCopyScreen(const QImage& copied) {
+    // LcdScreenshot.hpp of Calc-U: 89 x 18 mm for the PC-1600, 104 x 5 mm for the PC-1500. The others have no Copy Screen.
+    static constexpr struct { QSize size, dots; } kinds[] = {{{2102, 425}, kDots}, {{2457, 118}, {156, 7}}};
+    static constexpr int kStep = 4;
+    for (const auto& k : kinds) {
+        if (copied.size() != k.size) continue;
+        const QImage grey = copied.convertToFormat(QImage::Format_Grayscale8);
+        QImage out(k.dots * kStep, QImage::Format_Grayscale8);
+        for (int y = 0; y < out.height(); ++y)
+            for (int x = 0; x < out.width(); ++x) {
+                // The middle of the dot
+                const int fromX = (2 * (x / kStep) + 1) * k.size.width() / (2 * k.dots.width());
+                const int fromY = (2 * (y / kStep) + 1) * k.size.height() / (2 * k.dots.height());
+                out.scanLine(y)[x] = grey.constScanLine(fromY)[fromX] < 128 ? 30 : 225;
+            }
+        return out;
+    }
+    return {};
 }
 
 void forget() { kept().clear(); }

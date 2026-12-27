@@ -453,6 +453,18 @@ Value documents(const QList<Document>& l) {
     return all;
 }
 
+Value pictures(const QList<Picture>& l) {
+    Value all;
+    for (const Picture& p : l) {
+        Value v;
+        add(v, "file", verbatim(p.file));
+        add(v, "caption", text(p.caption));
+        all.type = Type::Sequence;
+        all.seq.push_back(v);
+    }
+    return all;
+}
+
 bool edit(const QByteArray& before, const QString& file, const QList<Change>& changes, QByteArray* out, Catalog* result, QString* error) {
     if (!Catalog::parse(before, file, result, error)) {
         *error = "The catalog file has an error, " + *error + '.';

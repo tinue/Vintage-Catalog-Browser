@@ -16,6 +16,12 @@ struct Shown {
 // Null if there is no such picture. Kept once read.
 const Shown& get(const QString& file);
 void forget();
+// The same for a picture that is in no file yet.
+Shown shown(const QImage& picture);
+
+// What Copy Screen of Calc-U-1600 puts on the clipboard, the display in its real size with 600 dots per inch, as the
+// pictures of a catalog are: 4 pixels for each dot. Null if it is another picture.
+QImage fromCopyScreen(const QImage& copied);
 
 // Draws a display as large as whole steps of the screen's pixels allow, in the middle of `room`.
 void paintDots(QPainter& p, const QRectF& room, const QImage& dots);

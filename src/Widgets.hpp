@@ -9,6 +9,7 @@
 #include <functional>
 
 #include "Catalog.hpp"
+#include "Pictures.hpp"
 
 class QMenu;
 namespace theme { struct Colours; }
@@ -28,6 +29,8 @@ class PictureView : public QWidget {
     Q_OBJECT
 public:
     PictureView(const QString& file, const QString& caption, int highest, QWidget* parent = nullptr);
+    // One that is in no file yet.
+    PictureView(const QImage& picture, const QString& caption, int highest, QWidget* parent = nullptr);
     static bool there(const QString& file);
     bool hasHeightForWidth() const override { return true; }
     int heightForWidth(int w) const override;
@@ -39,7 +42,9 @@ protected:
 
 private:
     QSizeF paper(int w) const;
+    pictures::Shown look() const;
     QString file_;
+    QImage picture_;
     int highest_;
 };
 

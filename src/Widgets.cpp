@@ -8,7 +8,6 @@
 #include <QPainterPath>
 #include <QToolTip>
 
-#include "Pictures.hpp"
 #include "Theme.hpp"
 
 static constexpr int kTop = 9;   // how far a panel's title rises above the frame
@@ -44,16 +43,23 @@ PictureView::PictureView(const QString& file, const QString& caption, int highes
     setSizePolicy(s);
 }
 
+PictureView::PictureView(const QImage& picture, const QString& caption, int highest, QWidget* parent)
+    : PictureView(QString(), caption, highest, parent) {
+    picture_ = picture;
+}
+
+pictures::Shown PictureView::look() const { return picture_.isNull() ? pictures::get(file_) : pictures::shown(picture_); }
+
 bool PictureView::there(const QString& file) { return !pictures::get(file).image.isNull(); }
 
 QSizeF PictureView::paper(int w) const {
-    const QSizeF s = pictures::get(file_).image.size();
+    const QSizeF s = look().image.size();
     const double k = qMin(1.0, qMin((w - 2) / s.width(), (highest_ - 2) / s.height()));
     return s * qMax(k, 0.01);
 }
 
 int PictureView::heightForWidth(int w) const {
-    const auto& s = pictures::get(file_);
+    const auto s = look();
     if (!s.display) return int(paper(w).height()) + 2;
     const int edge = 2 * (kFrame + kInside);
     return (qMin(w, kWidestDisplay) - edge) * pictures::kDots.height() / pictures::kDots.width() + edge;
@@ -63,7 +69,7 @@ QSize PictureView::sizeHint() const { return {kWidestDisplay, heightForWidth(kWi
 
 void PictureView::paintEvent(QPaintEvent*) {
     const auto& c = theme::colours();
-    const auto& s = pictures::get(file_);
+    const auto s = look();
     QPainter p(this);
     if (s.display) {
         p.setRenderHint(QPainter::Antialiasing);

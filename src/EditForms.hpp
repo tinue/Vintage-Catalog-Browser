@@ -29,11 +29,16 @@ public:
         std::optional<SourceFile> source;   // the one that is shown
         const Variant& edition() const { return program->variants[variant]; }
     };
+    struct NewFile {
+        QString file;   // absolute; there is none with this name
+        QByteArray data;
+    };
     struct Result {
         QList<edits::Change> changes;   // in the catalog
         QString file;                   // a text file, absolute; empty: none
         QByteArray was, data;           // its bytes when the form was opened, and now
         bool fresh = false;             // there was none
+        QList<NewFile> pictures;
     };
     static Form* create(Kind kind, const Place& place);
 
