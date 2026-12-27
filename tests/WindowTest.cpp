@@ -440,6 +440,26 @@ private slots:
         w->select("snake");
         QVERIFY(!button("Edit")->isEnabled());
     }
+    void showsTypedPrograms() {
+        fx->write("test.catalog.yaml", Fixture::text().replace("      - basic: snake.bas\n      - note: Insert the disk\n",
+            "      - type: 10 PRINT 1\n        mode: pro\n      - type: 20 GOTO 10\n        mode: pro\n"));
+        QString error;
+        QVERIFY2(w->open(fx->file(), &error), qPrintable(error));
+        auto* kind = named<QComboBox>("Type of program");
+        QCOMPARE(kind->itemText(1), "With a program (3)");
+        QCOMPARE(kind->itemText(4), "Preset only (0)");
+        w->select("byhand");
+        QTRY_VERIFY(says("BASIC, typed by Launch"));
+        button("Source")->click();
+        QCOMPARE(w->detail()->source()->listing()->toPlainText(), "PRINT 1\nGOTO 10");
+        QVERIFY(says("Typed by Launch"));
+        QVERIFY(!button("Edit")->isEnabled());
+        QVERIFY(!button("Change link…"));
+        kind->setCurrentIndex(4);
+        emit kind->activated(4);
+        QCOMPARE(w->findChild<ProgramList*>("programs")->model()->rowCount(), 0);
+        QCOMPARE(kind->currentText(), "Preset only (0)");
+    }
     void linksTheSource() {
         fx->write("small.asm", "  .machine pc1600\nstart: ld a,1 ; one\n");
         w->select("disk");

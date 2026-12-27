@@ -27,6 +27,6 @@ private:
     QComboBox *machine_, *kind_, *language_, *rating_, *status_;
     QVBoxLayout* categories_;
     QList<QPair<QString, CategoryButton*>> buttons_;
-    QCheckBox *bare_, *pictures_, *help_, *sound_, *neverLaunched_;
+    QCheckBox *bare_, *pictures_, *help_, *sound_, *neverLaunched_, *ownPreset_;
     QPushButton* clear_;
 };

@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QSet>
 #include <algorithm>
 #include <climits>
@@ -37,6 +38,27 @@ QList<int> Program::variantsFor(const QString& machine) const {
 }
 
 QList<Picture> Program::pictures(const Variant& v) const { return v.screenshots + screenshots + v.outputs + outputs; }
+
+QStringList Variant::typedProgram() const {
+    static const QRegularExpression numbered("^\\s*\\d+\\s*\\S");
+    QStringList lines;
+    for (const Step& s : load) {
+        if (s.isFile()) return {};
+        if (s.kind == Step::Type && s.mode == "pro" && numbered.match(s.text).hasMatch()) lines += s.text;
+    }
+    return lines;
+}
+
+static bool loads(const Variant& v, std::initializer_list<Step::Kind> kinds) {
+    return std::any_of(v.load.begin(), v.load.end(), [&](const Step& s) { return std::find(kinds.begin(), kinds.end(), s.kind) != kinds.end(); });
+}
+
+bool Variant::basic() const { return loads(*this, {Step::Basic}) || !typedProgram().isEmpty(); }
+bool Variant::code() const { return loads(*this, {Step::MachineCode, Step::Assembly}); }
+bool Variant::hasProgram() const { return basic() || code() || loads(*this, {Step::Store}); }
+bool Program::hasProgram() const {
+    return std::any_of(variants.begin(), variants.end(), [](const Variant& v) { return v.hasProgram(); });
+}
 
 QList<Document> Program::papers(const Variant& v) const { return v.documents + documents; }
 

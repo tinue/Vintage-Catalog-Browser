@@ -435,6 +435,36 @@ private slots:
         QVERIFY(preset::header(Fixture::code("ffff00")).there);
         QVERIFY(!preset::header("code").there);
     }
+    void typesOfPrograms() {
+        const auto only = [](const QByteArray& load) {
+            Catalog one;
+            QString error;
+            const QByteArray text = "format: sharp-program-catalog\nformat-version: 1\ncatalog-name: T\ncategories:\n  a: A\nprograms:\n  - id: x\n    name: X\n"
+                                    "    tagline: x\n    abstract: x\n    category: a\n    requires:\n      machines: [PC-1600]\n    load:\n" + load;
+            if (!Catalog::parse(text, "/x.yaml", &one, &error)) qFatal("%s", qPrintable(error));
+            return one;
+        };
+        const auto counts = [](const Catalog& c) {
+            const auto n = Filter().perKind(c);
+            return QList<int>{n.value(Filter::Any), n.value(Filter::WithProgram), n.value(Filter::Basic), n.value(Filter::Code), n.value(Filter::PresetOnly)};
+        };
+        const Catalog typed = only("      - type: 10 GRAPH\n        mode: pro\n      - type: '20 END'\n        mode: pro\n      - type: RUN\n        mode: run\n");
+        QCOMPARE(typed.programs[0].variants[0].typedProgram(), QStringList({"10 GRAPH", "20 END"}));
+        QCOMPARE(counts(typed), QList<int>({1, 1, 1, 0, 0}));
+        // Commands, and a sum in RUN mode, are no program
+        QCOMPARE(counts(only("      - type: MODE 1\n        mode: pro\n      - type: 10 *5\n        mode: run\n")), QList<int>({1, 0, 0, 0, 1}));
+        // Lines typed beside a file are not a program of their own
+        const Catalog both = only("      - machine-code: a.bin\n        address: 0xC000\n      - type: 10 PRINT\n        mode: pro\n");
+        QVERIFY(both.programs[0].variants[0].typedProgram().isEmpty());
+        QCOMPARE(counts(both), QList<int>({1, 1, 0, 1, 0}));
+        Filter own;
+        own.ownPreset = true;
+        QVERIFY(own.apply(both).isEmpty());
+        Catalog with = both;
+        with.programs[0].variants[0].presets += "a.pc1600";
+        QCOMPARE(own.apply(with).size(), 1);
+        QVERIFY(own != Filter());
+    }
     void presetOfBasic() {
         const Launch l = plan("snake", 0, "PC-1600");
         QVERIFY2(l.possible(), qPrintable(l.refusal));

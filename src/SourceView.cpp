@@ -268,6 +268,14 @@ void SourceView::open() {
         explain("No source file", {"Launch only types the lines in Setup."}, "Link a file…");
         return;
     }
+    if (now->kind == Step::Type) {
+        link_->hide();
+        name_->setText("Typed by Launch");
+        about_ = text::count(now->typed.size(), "line", "lines") + ", from the steps in Setup";
+        readOnly_ = "There is no file. The lines are steps of Launch, in Setup";
+        edit_->show(Listing::read(now->typed.join('\n').toUtf8()));
+        return info();
+    }
     const QString name = paths::name(now->file);
     name_->setText(name);
     QFile f(now->file);

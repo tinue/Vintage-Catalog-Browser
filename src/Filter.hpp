@@ -10,19 +10,24 @@ struct Filter {
     QString search, category, machine, language;
     // As the category: the programs with 5 stars. No category can have this ID.
     static inline const QString kFavorites = "*";
-    enum Kind { Any, Basic, Code };
+    // They overlap: Basic and Code are part of WithProgram, whatever else the entry has.
+    enum Kind { Any, WithProgram, Basic, Code, PresetOnly };
     Kind kind = Any;
-    bool bare = false, pictures = false, help = false, sound = false, neverLaunched = false;   // "Only programs …"
+    bool bare = false, pictures = false, help = false, sound = false, neverLaunched = false, ownPreset = false;   // "Only programs …"
     static constexpr int kNotRated = -1;
     int rating = 0;   // at least that many stars; 0: any
     std::optional<Program::Status> status;
     bool operator==(const Filter&) const = default;
 
-    enum Skip { Nothing, Category, Machine };   // left out for the counts of that very filter
+    enum Skip { Nothing, Category, Machine, Type };   // left out for the counts of that very filter
     bool passes(const Program& p, Skip skip = Nothing) const;
     // Those that pass, by name.
     QList<const Program*> apply(const Catalog& c) const;
-    // How many programs each category or machine would show; "" is all categories.
+    // How many programs each category, machine or kind would show; "" is all categories.
     QHash<QString, int> perCategory(const Catalog& c) const;
     QHash<QString, int> perMachine(const Catalog& c) const;
+    QHash<Kind, int> perKind(const Catalog& c) const;
+
+private:
+    static bool isOf(const Program& p, Kind kind);
 };

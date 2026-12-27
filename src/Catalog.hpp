@@ -73,6 +73,11 @@ struct Variant {
     Work work;
     QStringList own;   // the keys `authors` … `optional` that it replaces
     bool runsOn(const QString& machine) const { return needs.machines.contains(machine); }
+    // The BASIC program that is typed line by line, if there is no file to load.
+    QStringList typedProgram() const;
+    bool basic() const;   // a file, or typed
+    bool code() const;    // machine code or an assembly source
+    bool hasProgram() const;
     bool operator==(const Variant&) const = default;
 };
 
@@ -94,6 +99,7 @@ struct Program {
     enum Status { New, Started, Todo, Done };
     Status status() const;
     bool launched() const;   // any of them, ever
+    bool hasProgram() const;   // any of them; else it only sets up a machine: "Preset only"
     bool operator==(const Program&) const = default;
 };
 

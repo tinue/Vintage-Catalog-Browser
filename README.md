@@ -19,6 +19,18 @@ can be loaded, Launch is off and the line below the button says why. Launching w
 
 If the file can't be written, the window says so. Launching still works.
 
+## Filter by type of program
+
+| Type of program | Shows the entries that |
+|---|---|
+| With a program | load at least one program |
+| BASIC, Machine code | load such a program, whatever else they load |
+| Preset only | load none: they only set up a machine or type commands |
+
+The steps of Launch decide this. An entry that loads no file but types numbered lines in PRO mode has a BASIC program too;
+**Source** shows these lines, but they are edited as steps in Setup. *With their own preset* finds the entries that name a
+preset file.
+
 ## Edit a program
 
 **Edit**, under the stars, opens a form for the tab you are in. **Save** (Cmd+S) writes it, **Cancel** gives it up. If you

@@ -332,8 +332,9 @@ QList<SourceFile> DetailPanel::sources() const {
         QFile f(catalog_->path(s.text));
         const bool text = s.kind == Step::Assembly ||
                           (s.kind == Step::Basic && (!f.open(QIODevice::ReadOnly) || Listing::is(f.readAll())));   // a missing one says so
-        all.append({i, s.kind, f.fileName(), text});
+        all.append({i, s.kind, f.fileName(), text, {}});
     }
+    if (const QStringList typed = variant().typedProgram(); !typed.isEmpty()) all.append({0, Step::Type, {}, true, typed});
     return all;
 }
 
@@ -650,6 +651,10 @@ void DetailPanel::fillAbout() {
     const QString needs = inWords(v.needs);
     fact("Needs", needs.isEmpty() ? "Nothing else" : needs);
     fact("Can also use", inWords(v.optional));
+    QStringList types;
+    if (v.basic()) types += v.typedProgram().isEmpty() ? "BASIC" : "BASIC, typed by Launch";
+    if (v.code()) types += "Machine code";
+    fact("Type", !v.hasProgram() ? "Preset only" : types.join(", "));
     fact("Category", catalog_->heading(p.category));
     fact("Author", v.authors.join(", "));
     fact("Language", text::languages(v.language, ", "));

@@ -40,7 +40,6 @@ FilterPanel::FilterPanel(QWidget* parent) : Panel("Filter", parent) {
     v->addLayout(categories_);
     v->addSpacing(8);
     kind_ = combo("Type of program");
-    kind_->addItems({"Any", "BASIC", "Machine code"});
     v->addSpacing(8);
     language_ = combo("Language");
     v->addSpacing(8);
@@ -81,6 +80,7 @@ FilterPanel::FilterPanel(QWidget* parent) : Panel("Filter", parent) {
     help_ = check("with instructions");
     sound_ = check("without problems");
     neverLaunched_ = check("never launched");
+    ownPreset_ = check("with their own preset");
     v->addStretch();
     scroll->setWidget(inside);
     all->addWidget(scroll, 1);
@@ -128,13 +128,21 @@ void FilterPanel::show(const Filter& f) {
         b->setCount(categories.value(id));
         b->setChecked(id == f.category);
     }
-    kind_->setCurrentIndex(f.kind);
+    const auto kinds = f.perKind(*catalog_);
+    kind_->clear();
+    kind_->addItem("Any", Filter::Any);
+    // The two in the middle are part of the one above them.
+    for (const auto& [k, name] : std::initializer_list<QPair<Filter::Kind, const char*>>{{Filter::WithProgram, "With a program"},
+             {Filter::Basic, "\u2003BASIC"}, {Filter::Code, "\u2003Machine code"}, {Filter::PresetOnly, "Preset only"}})
+        kind_->addItem(QString("%1 (%2)").arg(QString::fromUtf8(name)).arg(kinds.value(k)), k);
+    kind_->setCurrentIndex(kind_->findData(f.kind));
     language_->setCurrentIndex(qMax(0, language_->findData(f.language)));
     bare_->setChecked(f.bare);
     pictures_->setChecked(f.pictures);
     help_->setChecked(f.help);
     sound_->setChecked(f.sound);
     neverLaunched_->setChecked(f.neverLaunched);
+    ownPreset_->setChecked(f.ownPreset);
     rating_->setCurrentIndex(rating_->findData(f.rating));
     status_->setCurrentIndex(status_->findData(f.status ? int(*f.status) : -1));
     clear_->setEnabled(f != Filter{});
@@ -143,7 +151,7 @@ void FilterPanel::show(const Filter& f) {
 void FilterPanel::edited() {
     Filter f = shown_;
     f.machine = machine_->currentData().toString();
-    f.kind = Filter::Kind(kind_->currentIndex());
+    f.kind = Filter::Kind(kind_->currentData().toInt());
     f.language = language_->currentData().toString();
     for (const auto& [id, b] : buttons_)
         if (b->isChecked()) f.category = id;
@@ -152,6 +160,7 @@ void FilterPanel::edited() {
     f.help = help_->isChecked();
     f.sound = sound_->isChecked();
     f.neverLaunched = neverLaunched_->isChecked();
+    f.ownPreset = ownPreset_->isChecked();
     f.rating = rating_->currentData().toInt();
     const int status = status_->currentData().toInt();
     f.status = status < 0 ? std::nullopt : std::optional(Program::Status(status));

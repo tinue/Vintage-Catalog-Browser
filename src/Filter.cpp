@@ -24,22 +24,30 @@ static bool found(const Program& p, const QString& search) {
     return std::all_of(words.begin(), words.end(), [&](const QString& w) { return name.contains(w) || text.contains(' ' + w); });
 }
 
+bool Filter::isOf(const Program& p, Kind kind) {
+    const auto any = [&](auto&& test) { return std::any_of(p.variants.begin(), p.variants.end(), test); };
+    switch (kind) {
+        case Any: break;
+        case WithProgram: return p.hasProgram();
+        case Basic: return any([](const Variant& v) { return v.basic(); });
+        case Code: return any([](const Variant& v) { return v.code(); });
+        case PresetOnly: return !p.hasProgram();
+    }
+    return true;
+}
+
 bool Filter::passes(const Program& p, Skip skip) const {
     const auto any = [&](auto&& test) { return std::any_of(p.variants.begin(), p.variants.end(), test); };
     if (skip != Category && !category.isEmpty() && (category == kFavorites ? p.rating < 5 : p.category != category)) return false;
     if (skip != Machine && !machine.isEmpty() && !any([&](const Variant& v) { return v.runsOn(machine); })) return false;
-    if (kind != Any && !any([&](const Variant& v) {
-            return std::any_of(v.load.begin(), v.load.end(), [&](const Step& s) {
-                return kind == Basic ? s.kind == Step::Basic : s.kind == Step::MachineCode || s.kind == Step::Assembly;
-            });
-        }))
-        return false;
+    if (skip != Type && !isOf(p, kind)) return false;
     if (!language.isEmpty() && !any([&](const Variant& v) { return v.language.contains(language); })) return false;
     if (bare && !any([](const Variant& v) { return v.needs.bare(); })) return false;
     if (pictures && !any([&](const Variant& v) { return !p.pictures(v).isEmpty(); })) return false;
     if (help && !any([&](const Variant& v) { return !p.instructionsOf(v).isEmpty() || !p.papers(v).isEmpty(); })) return false;
     if (sound && !any([](const Variant& v) { return v.knownProblem.isEmpty(); })) return false;
     if (neverLaunched && p.launched()) return false;
+    if (ownPreset && !any([](const Variant& v) { return !v.presets.isEmpty(); })) return false;
     if (rating == kNotRated ? p.rating > 0 : p.rating < rating) return false;
     if (status && p.status() != *status) return false;
     return found(p, search);
@@ -63,6 +71,14 @@ QHash<QString, int> Filter::perCategory(const Catalog& c) const {
             ++n[p.category], ++n[QString()];
             if (p.rating == 5) ++n[kFavorites];
         }
+    return n;
+}
+
+QHash<Filter::Kind, int> Filter::perKind(const Catalog& c) const {
+    QHash<Kind, int> n;
+    for (const Program& p : c.programs)
+        if (passes(p, Type))
+            for (const Kind k : {Any, WithProgram, Basic, Code, PresetOnly}) n[k] += isOf(p, k);
     return n;
 }
 

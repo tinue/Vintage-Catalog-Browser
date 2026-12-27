@@ -11,9 +11,10 @@
 // A step of `load` with a text file or code in it: what the Source tab shows.
 struct SourceFile {
     int step;
-    Step::Kind kind;
-    QString file;   // absolute
-    bool text;      // a listing or an assembly source; else nothing to read
+    Step::Kind kind;    // Type: there is no file but a program that is typed
+    QString file;       // absolute
+    bool text;          // a listing or an assembly source; else nothing to read
+    QStringList typed;
 };
 
 QString stepName(Step::Kind kind);   // "Load BASIC"
