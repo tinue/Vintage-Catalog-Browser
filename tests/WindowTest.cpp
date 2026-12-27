@@ -1158,6 +1158,19 @@ private slots:
                 QTest::qWait(150);
                 QVERIFY(w->grab().save(QDir(folder).filePath(name + (dark ? "-dark.png" : ".png"))));
             };
+            // CATALOG_SHOW: the IDs of some programs, for another catalog than the big one
+            if (const QString ids = qEnvironmentVariable("CATALOG_SHOW"); !ids.isEmpty()) {
+                for (const QString& id : ids.split(',')) {
+                    w->select(id);
+                    w->detail()->setTab(DetailPanel::About);
+                    shot(id + "-about");
+                    w->detail()->setTab(DetailPanel::Setup);
+                    w->detail()->begin(Form::Setup);
+                    shot(id + "-setup");
+                    w->detail()->end();
+                }
+                continue;
+            }
             Filter games;
             games.category = "games";
             w->setFilter(games);

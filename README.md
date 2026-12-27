@@ -69,7 +69,7 @@ go elsewhere with changes, the window asks first.
   120 x 14 (PC-1261, 1475). Copy Screen works for the PC-1500 and PC-1600 only.
 - **Raw YAML** shows the lines of the entry in the catalog file, with their numbers there. It is only to read.
 - **Change link…**, on Instructions and Source, names another file. Files are never moved or deleted.
-- When you change the steps, the machines, the needs or the list of presets in Setup, *Started with these steps* is cleared. Tick it again after
+- When you change the steps, the machines, the needs or the list of presets in Setup, *Started like this on* is cleared. Tick it again after
   a test. Another file for Launch clears it too.
 - The browser does not look into a preset for the files it needs: name them in Setup, under *Other files it needs*.
 - Only UTF-8 files can be edited. Their line ends stay as they are.

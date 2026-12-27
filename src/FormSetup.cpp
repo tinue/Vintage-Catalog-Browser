@@ -149,6 +149,7 @@ public:
         auto* machines = column(nullptr, 5);
         machines->addWidget(fieldName("Machines"));
         auto* chips = new QWidget;
+        chips->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);   // a short form leaves room, which is not for it
         chips_ = new FlowLayout(chips, 6);
         machines->addWidget(chips);
         machinesWrong_ = wrongLabel("At least one machine.");
@@ -201,7 +202,7 @@ public:
         if (!single() && owner("requires").isEmpty()) rows->addWidget(hint("The editions without needs of their own share these machines and needs."));
 
         const auto pick = [this](const QString& now, const QString& types) { return choose(now, types); };
-        presets_ = new FileList({"Calc-U presets", "On the machine of a preset, Launch uses the preset in place of the steps.", "Preset", "Add a preset",
+        presets_ = new FileList({"Calc-U presets", "Launch uses the preset for the machine. Steps are for machines that have none.", "Preset", "Add a preset",
                                  "Remove the preset", "Calc-U presets (*.pc* *.ti5*);;All files (*)"}, v.presets, pick, [this] { touched(); });
         rows->addWidget(presets_);
         files_ = new FileList({"Other files it needs", "Such as a module definition that a preset names. The Preset tab shows them.", "Other file", "Add a file",
@@ -209,7 +210,7 @@ public:
         rows->addWidget(files_);
 
         auto* tested = column(nullptr, 5);
-        tested->addWidget(fieldName("Started with these steps on"));
+        tested->addWidget(fieldName("Started like this on"));
         auto* where = row(18);
         for (const char* value : format::kTested) {
             auto* b = new QCheckBox(qstrcmp(value, "emulator") == 0 ? "the emulator" : value);
