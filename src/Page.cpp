@@ -112,7 +112,7 @@ void addHardware(Facts* facts, const Variant& v) {
 }
 
 QString testedInWords(const Variant& v) {
-    return v.tested.isEmpty() ? QString("Not yet started with these steps") : "Started with these steps on the " + v.tested.join(" and the ");
+    return v.tested.isEmpty() ? QString("Not yet started like this") : "Started like this on the " + v.tested.join(" and the ");
 }
 
 // Text in lines of a readable length. A layout asks for its height in the whole width of the page; told that, the page
@@ -196,6 +196,7 @@ protected:
         QStringList types;
         if (v.basic()) types += v.typedProgram().isEmpty() ? "BASIC" : "BASIC, typed by Launch";
         if (v.code()) types += "Machine code";
+        if (v.keystrokes()) types += "Keystroke program";
         facts->add("Type", !v.hasProgram() ? "Preset only" : types.join(", "));
         facts->add("Category", place_.catalog->heading(p.category));
         facts->add("Author", v.authors.join(", "));
@@ -310,7 +311,7 @@ protected:
 
 class SourcePage : public FilesPage {
 public:
-    SourcePage() : FilesPage("Source", Form::Source, true, {"No source file", "Launch only types the lines in Setup.", "Link a file…", "There is no source file"}) {
+    SourcePage() : FilesPage("Source", Form::Source, true, {"No source file", "Launch only uses the preset, or types the lines in Setup.", "Link a file…", "There is no source file"}) {
         connect(view_, &SourceView::linkWanted, this, [this] { emit editWanted(Form::SourceLink); });
     }
     QString none() const override { return "There is no text to read"; }

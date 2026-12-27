@@ -4,9 +4,9 @@
 
 #import <AppKit/AppKit.h>
 
-static NSString* const kId = @"ch.erzberger.CalcU1600Qt";
-
 namespace {
+
+NSString* idOf(Product p) { return p == Product::CalcU59 ? @"ch.erzberger.CalcU59Qt" : @"ch.erzberger.CalcU1600Qt"; }
 
 class MacEmulator : public Emulator {
 public:
@@ -16,22 +16,24 @@ public:
             [observers_ addObject:[center addObserverForName:name object:nil queue:NSOperationQueue.mainQueue
                                                   usingBlock:^(NSNotification* n) {
                 NSRunningApplication* app = n.userInfo[NSWorkspaceApplicationKey];
-                if (![app.bundleIdentifier isEqualToString:kId]) return;
-                running_ = [name isEqualToString:NSWorkspaceDidLaunchApplicationNotification] || find(app) != nil;
-                emit changed();
+                for (const Product p : kProducts) {
+                    if (![app.bundleIdentifier isEqualToString:idOf(p)]) continue;
+                    running_[int(p)] = [name isEqualToString:NSWorkspaceDidLaunchApplicationNotification] || find(p, app) != nil;
+                    emit changed();
+                }
             }]];
         }
-        running_ = find(nil) != nil;
+        for (const Product p : kProducts) running_[int(p)] = find(p, nil) != nil;
     }
     ~MacEmulator() override {
         for (id o in observers_) [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:o];
     }
-    bool installed() const override { return place() != nil; }
-    bool running() const override { return running_; }
-    void open(const QString& preset) override {
-        NSURL* app = place();
+    bool installed(Product p) const override { return place(p) != nil; }
+    bool running(Product p) const override { return running_[int(p)]; }
+    void open(Product p, const QString& preset) override {
+        NSURL* app = place(p);
         if (!app) {
-            emit failed("Calc-U-1600 is not installed.");
+            emit failed(p, "It is not installed.");
             return;
         }
         QPointer<MacEmulator> self(this);
@@ -45,28 +47,28 @@ public:
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (!self) return;
                 if (went) emit self->opened(file);
-                else emit self->failed(why);
+                else emit self->failed(p, why);
             });
         }];
     }
 
 private:
     // One that runs, other than `but`.
-    static NSRunningApplication* find(NSRunningApplication* but) {
-        for (NSRunningApplication* a in [NSRunningApplication runningApplicationsWithBundleIdentifier:kId])
+    static NSRunningApplication* find(Product p, NSRunningApplication* but) {
+        for (NSRunningApplication* a in [NSRunningApplication runningApplicationsWithBundleIdentifier:idOf(p)])
             if (!a.terminated && ![a isEqual:but]) return a;
         return nil;
     }
     // The one that runs; else the installed one before a build of a developer.
-    static NSURL* place() {
-        if (NSRunningApplication* a = find(nil)) return a.bundleURL;
-        NSArray<NSURL*>* all = [NSWorkspace.sharedWorkspace URLsForApplicationsWithBundleIdentifier:kId];
+    static NSURL* place(Product p) {
+        if (NSRunningApplication* a = find(p, nil)) return a.bundleURL;
+        NSArray<NSURL*>* all = [NSWorkspace.sharedWorkspace URLsForApplicationsWithBundleIdentifier:idOf(p)];
         for (NSURL* u in all)
             if ([u.path hasPrefix:@"/Applications/"] || [u.path hasPrefix:[NSHomeDirectory() stringByAppendingString:@"/Applications/"]]) return u;
         return all.firstObject;
     }
     NSMutableArray* observers_ = [NSMutableArray array];
-    bool running_ = false;
+    bool running_[std::size(kProducts)] = {};
 };
 
 }  // namespace

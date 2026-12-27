@@ -35,7 +35,7 @@ def expected(program):
         e = {k: value(own, k) for k in ("id", "name", "tagline", "details", "instructions", "screenshots", "outputs",
                                         "documents", "presets", "files", "tested", "known-problem")}
         e |= {k: value(own if k in own else program, k) for k in REPLACED}
-        e |= {"load": own["load"], "work": own.get("work", {})}
+        e |= {"load": own.get("load", []), "work": own.get("work", {})}
         out["variants"].append(e)
     return out
 

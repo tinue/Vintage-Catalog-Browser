@@ -11,8 +11,8 @@ struct Filter {
     QString search, category, machine, language;
     // As the category: the programs with 5 stars. No category can have this ID.
     static inline const QString kFavorites = "*";
-    // They overlap: Basic and Code are part of WithProgram, whatever else the entry has.
-    enum Kind { Any, WithProgram, Basic, Code, PresetOnly };
+    // They overlap: Basic, Code and Keystrokes are part of WithProgram, whatever else the entry has.
+    enum Kind { Any, WithProgram, Basic, Code, Keystrokes, PresetOnly };
     Kind kind = Any;
     bool bare = false, pictures = false, help = false, sound = false, neverLaunched = false, ownPreset = false;   // "Only programs …"
     static constexpr int kNotRated = -1;

@@ -15,7 +15,7 @@ from pathlib import Path
 import jsonschema
 import yaml
 
-CATALOGUED_SUFFIXES = {".asm", ".bas", ".bbas", ".bbin", ".bin", ".pdf"}
+CATALOGUED_SUFFIXES = {".asm", ".bas", ".bbas", ".bbin", ".bin", ".pdf", ".ti58", ".ti58c", ".ti59"}
 
 
 class Loader(yaml.SafeLoader):
@@ -101,7 +101,7 @@ class Check:
 
     def load(self, where, item, requires):
         reserved, end = None, 0
-        for step in item["load"]:
+        for step in item.get("load", []):
             found = re.match(r'NEW\s*"S0:"\s*,\s*&([0-9A-F]+)$', step.get("type", ""))
             if found and not end:
                 reserved = 0xC000 + int(found[1], 16)
@@ -144,6 +144,10 @@ class Check:
                 self.errors.append(f"{where}: no requires, neither here nor in the program")
                 continue
             self.load(where, item, requires)
+            for machine in requires["machines"]:  # the preset of a calculator holds its program
+                suffix = "." + machine.replace("-", "").lower()
+                if machine.startswith("TI-") and not any(p.lower().endswith(suffix) for p in item.get("presets", [])):
+                    self.errors.append(f"{where}: no preset ({suffix}) for the {machine}")
             has = item.keys() | program.keys()
             if "tested" not in item:
                 self.warnings.append(f"{where}: untested")
@@ -168,8 +172,10 @@ def main():
         for error in broken:
             message = error.message[:200]
             if error.validator == "oneOf":
-                message = ("a program has requires and load, or variants; with variants, load, presets, files, tested, "
+                message = ("a program has requires and load or presets, or it has variants; with variants, load, presets, files, tested, "
                            "known-problem and work stand in them" if len(error.path) == 2 else f"no such step: {error.instance}")
+            if error.validator == "anyOf":
+                message = "a variant has load or presets"
             print(f"error: {'/'.join(map(str, error.path)) or 'file'}: {message}")
         sys.exit(1)
     check = Check(catalog)

@@ -31,7 +31,7 @@
       "additionalProperties": false,
       "required": ["id", "name", "tagline", "abstract", "category"],
       "oneOf": [
-        {"required": ["requires", "load"], "not": {"required": ["variants"]}},
+        {"required": ["requires"], "anyOf": [{"required": ["load"]}, {"required": ["presets"]}], "not": {"required": ["variants"]}},
         {
           "required": ["variants"],
           "not": {"anyOf": [{"required": ["load"]}, {"required": ["presets"]}, {"required": ["files"]}, {"required": ["tested"]}, {"required": ["known-problem"]}, {"required": ["work"]}]}
@@ -71,7 +71,8 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["id", "name", "load"],
+            "required": ["id", "name"],
+            "anyOf": [{"required": ["load"]}, {"required": ["presets"]}],
             "properties": {
               "id": {"$ref": "#/$defs/id"},
               "name": {"$ref": "#/$defs/line"},
@@ -164,7 +165,7 @@
           "PC-1251", "PC-1252", "PC-1253", "PC-1255", "PC-1260", "PC-1261", "PC-1262", "PC-1350",
           "PC-1350J", "PC-1360", "PC-1360K", "PC-1365", "PC-1365K", "PC-1401", "PC-1402", "PC-1403",
           "PC-1403H", "PC-1421", "PC-1425", "PC-1450", "PC-1460", "PC-1475", "PC-2500", "EL-5500II",
-          "EL-5500III", "EL-5510", "EL-5520"
+          "EL-5500III", "EL-5510", "EL-5520", "TI-58", "TI-58C", "TI-59"
         ]
       }
     },

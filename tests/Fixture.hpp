@@ -96,6 +96,21 @@ programs:
       - note: Insert the disk
 )";
     }
+    // One more entry, for a calculator: a preset and no steps.
+    static QByteArray calculator() {
+        return R"(  - id: sum
+    name: Sum
+    tagline: Adds numbers
+    abstract: Adds.
+    category: tools
+    requires:
+      machines: [TI-59]
+      slot-1: [ML]
+      printer: [PC-100C]
+    presets:
+      - sum.ti59
+)";
+    }
     Fixture() {
         write("test.catalog.yaml", text());
         write("snake.bas", "10 REM snake\r\n20 GOTO 40\r\n30 PRINT \"GOTO 10\"\r\n40 GOSUB 10,30:END\r\n\x1a");

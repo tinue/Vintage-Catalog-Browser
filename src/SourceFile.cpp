@@ -2,6 +2,7 @@
 
 #include <QFileInfo>
 
+#include "Format.hpp"
 #include "Listing.hpp"
 #include "TextFile.hpp"
 
@@ -26,7 +27,7 @@ static SourceFile::Format formatOf(const QString& file) {
     const QByteArray data = files::read(file).value_or(QByteArray());   // a missing one says so
     if (data.contains('\0')) return SourceFile::Binary;
     const QString suffix = QFileInfo(file).suffix().toLower();
-    if (suffix == "yaml" || suffix == "yml" || suffix.startsWith("pc")) return SourceFile::Yaml;
+    if (suffix == "yaml" || suffix == "yml" || suffix.startsWith("pc") || format::isKeystrokes(file)) return SourceFile::Yaml;
     if (suffix == "asm") return SourceFile::Assembly;
     if (suffix == "bas" && Listing::is(data)) return SourceFile::Basic;
     return SourceFile::Plain;

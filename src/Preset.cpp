@@ -4,6 +4,7 @@
 #include <QFileInfo>
 #include <cmath>
 
+#include "Format.hpp"
 #include "Paths.hpp"
 #include "TextFile.hpp"
 
@@ -326,12 +327,30 @@ Header header(const QByteArray& f) {
     return {};
 }
 
+// The file that the catalog names.
+static void take(const Catalog& c, const QString& named, Launch* l) {
+    l->file = c.path(named);
+    if (l->loaded.isEmpty()) l->loaded += paths::name(named);   // there are no steps that say what it does
+    if (!QFileInfo(l->file).isFile()) l->refusal = QString("The preset %1 is missing.").arg(paths::name(named));
+}
+
 Launch plan(const Catalog& c, const Program& p, const Variant& v, const QString& machine) {
     Launch l;
     // Until there is a preset of our own: all steps, as the catalog has them.
     for (const Step& s : v.load) {
         if (s.kind == Step::Note) l.byHand.append({s.text, false});
         else l.loaded += s.kind == Step::Type ? s.text : shownFile(s);
+    }
+    if (format::isCalculator(machine)) {
+        l.product = Product::CalcU59;
+        const QString suffix = '.' + format::calculatorPreset(machine);
+        for (const QString& named : v.presets)
+            if (named.endsWith(suffix, Qt::CaseInsensitive)) {
+                take(c, named, &l);
+                return l;
+            }
+        l.refusal = QString("The catalog names no preset for the %1.").arg(machine);
+        return l;
     }
     const Model* m = modelNamed(machine);
     if (!m) {
@@ -341,10 +360,13 @@ Launch plan(const Catalog& c, const Program& p, const Variant& v, const QString&
     for (const QString& named : v.presets)
         for (const Model& other : models)
             if (qstrcmp(other.group, m->group) == 0 && named.endsWith(QString('.') + other.extension, Qt::CaseInsensitive)) {
-                l.file = c.path(named);
-                if (!QFileInfo(l.file).isFile()) l.refusal = QString("The preset %1 is missing.").arg(paths::name(named));
+                take(c, named, &l);
                 return l;
             }
+    if (v.load.isEmpty()) {
+        l.refusal = QString("The catalog names no preset for the %1, and no steps.").arg(machine);
+        return l;
+    }
     try {
         Launch own;
         const QString stem = p.id + (v.id.isEmpty() ? QString() : '-' + v.id);

@@ -1,5 +1,5 @@
-// How a program gets into Calc-U-1600: the preset the catalog names, or one made from `requires` and `load`.
-// Only these formal keys count; free text (`note`, `other`) is never interpreted.
+// How a program gets into its emulator: the preset the catalog names, or one made from `requires` and `load`.
+// A calculator only has presets that the catalog names. Only these formal keys count; free text (`note`, `other`) is never interpreted.
 //
 // A preset can't wait for the user. From the first step by hand on (`note`, `store`) it therefore only loads: the
 // files, and the lines typed in PRO mode, which prepare the memory for them. What runs in RUN mode may need what the
@@ -7,8 +7,10 @@
 #pragma once
 
 #include "Catalog.hpp"
+#include "Product.hpp"
 
 struct Launch {
+    Product product = Product::CalcU1600;   // that it is for
     QString file;      // the preset the catalog names, absolute; or
     QByteArray text;   // the preset to write,
     QString name;      // under this file name

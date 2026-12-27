@@ -52,7 +52,8 @@ private:
     void showRecent();
     void take(CatalogFile file);   // shows it from now on; no form is open
     void showPrograms();
-    void showEmulator();
+    void showEmulators();
+    void showState();   // of the emulator that the program is for
     void launch();
     void mark(const marks::Change& c);
     void edit(Form::Kind kind);

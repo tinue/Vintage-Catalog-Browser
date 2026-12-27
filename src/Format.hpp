@@ -29,6 +29,10 @@ template <class H, class F> void each(H& h, F&& f) {
     for (const HardwareKey& k : kHardware) std::visit([&](auto field) { f(k.key, h.*field); }, k.field);
 }
 extern const QStringList kMachines;   // all that a catalog can name
+// A programmable calculator of Texas Instruments. Its preset holds the program: `load` has no step for one.
+bool isCalculator(const QString& machine);
+QString calculatorPreset(const QString& machine);   // the suffix of its presets: "ti58c"
+bool isKeystrokes(const QString& preset);           // it is of a calculator
 
 // ── `load` ────────────────────────────────────────────────────────────────
 inline constexpr const char* kSteps[] = {"basic", "machine-code", "assembly", "store", "type", "note"};   // by Step::Kind

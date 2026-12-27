@@ -66,8 +66,8 @@ it (§6.1). The name of a program stays as its author wrote it.
 | `rights` | no | One line for the reader; absent means unknown |
 | `requires` | yes | What it needs (§4) |
 | `optional` | no | What it can use besides (§4) |
-| `load` | yes | How to load and start it (§5) |
-| `presets` | no | List of Calc-U presets that are known to work, at most one for each machine family. With the emulator as the target, software may load the one for its machine in place of `load` |
+| `load` | yes, or `presets` | How to load and start it (§5) |
+| `presets` | yes, or `load` | List of Calc-U presets that are known to work, at most one for each machine family, and for each model of the TI-58, TI-58C and TI-59. With the emulator as the target, software may load the one for its machine in place of `load` (§5.2) |
 | `files` | no | List of other files that it needs, for example the module definition that a preset names (§5.1) |
 | `tested` | no | `emulator`, `hardware` or both: it was started there with these `load` steps, on at least one of its machines |
 | `known-problem` | no | One line |
@@ -90,7 +90,7 @@ plotter.
 
 | Keys of a variant | How they combine with the program's |
 |---|---|
-| `id`, `name`, `load` | Required, the variant's own. `id` is unique within the program |
+| `id`, `name`, `load` | Required, the variant's own; `presets` can stand in place of `load`. `id` is unique within the program |
 | `tagline` | Optional: what is special about this variant. Shown beside the program's `tagline` |
 | `details`, `screenshots`, `outputs`, `instructions`, `documents` | Add to the program's |
 | `authors`, `version`, `year`, `language`, `homepage`, `download`, `source`, `rights`, `requires`, `optional` | Replace the program's, each key as a whole |
@@ -296,6 +296,24 @@ files:
 
 The list is for the reader. Launching does not use it: the preset finds its files itself, by paths relative to its own
 folder. Software does not read the preset to complete or check the list. It shows these files as text, only to read.
+
+### 5.2 Presets without steps: calculators
+
+A program of a TI-58, TI-58C or TI-59 is a list of key codes, and its preset (`.ti58`, `.ti58c`, `.ti59`) holds it, together
+with the module, the partition, the data registers and the keys to press. There is no other file and no step that could load
+one, so such an entry has `presets` and no `load`. Every machine it names has a preset of its own type.
+
+```yaml
+    requires:
+      machines: [TI-59]
+      slot-1: [ML]
+      printer: [PC-100C]
+    presets:
+      - sum.ti59
+```
+
+`slot-1` is the Solid State Software module; `[ML]` is the Master Library, which came with the calculator. An entry for another
+machine may leave out `load` too, if its preset says everything. It then starts only on machines that a preset is for.
 
 ## 6. Instructions
 

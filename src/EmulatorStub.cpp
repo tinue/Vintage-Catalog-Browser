@@ -6,9 +6,9 @@ namespace {
 class NoEmulator : public Emulator {
 public:
     using Emulator::Emulator;
-    bool installed() const override { return false; }
-    bool running() const override { return false; }
-    void open(const QString&) override {}
+    bool installed(Product) const override { return false; }
+    bool running(Product) const override { return false; }
+    void open(Product, const QString&) override {}
 };
 
 }  // namespace

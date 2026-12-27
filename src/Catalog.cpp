@@ -20,7 +20,8 @@ QStringList Hardware::phrases() const {
     if (ram) s += QString("%1 KB RAM in total").arg(ram);
     if (slot1Ram) s += QString("%1 KB RAM in slot 1").arg(slot1Ram);
     if (slot2Ram) s += QString("%1 KB RAM in slot 2").arg(slot2Ram);
-    if (!slot1.isEmpty()) s += slot1.join(" or ") + " in slot 1";
+    const bool calculators = std::all_of(machines.begin(), machines.end(), format::isCalculator) && !machines.isEmpty();
+    if (!slot1.isEmpty()) s += slot1.join(" or ") + (calculators ? " module" : " in slot 1");
     if (!slot2.isEmpty()) s += slot2.join(" or ") + " in slot 2";
     for (const QStringList& l : {printer, interface, diskDrive})
         if (!l.isEmpty()) s += l.join(" or ");
@@ -54,7 +55,8 @@ static bool loads(const Variant& v, std::initializer_list<Step::Kind> kinds) {
 
 bool Variant::basic() const { return loads(*this, {Step::Basic}) || !typedProgram().isEmpty(); }
 bool Variant::code() const { return loads(*this, {Step::MachineCode, Step::Assembly}); }
-bool Variant::hasProgram() const { return basic() || code() || loads(*this, {Step::Store}); }
+bool Variant::keystrokes() const { return std::any_of(presets.begin(), presets.end(), format::isKeystrokes); }
+bool Variant::hasProgram() const { return basic() || code() || keystrokes() || loads(*this, {Step::Store}); }
 bool Program::hasProgram() const {
     return std::any_of(variants.begin(), variants.end(), [](const Variant& v) { return v.hasProgram(); });
 }
@@ -286,8 +288,8 @@ Work work(const YamlNode& node) {
 
 // The keys that belong to what is loaded.
 void loadable(Keys& k, Variant& v) {
-    v.load = steps(k);
     v.presets = k.list("presets");
+    if (k.find("load") || v.presets.isEmpty()) v.load = steps(k);
     v.files = k.list("files");
     v.tested = k.list("tested");
     v.knownProblem = k.text("known-problem");

@@ -34,7 +34,8 @@ add_library(catalog STATIC
   src/Listing.cpp   src/Listing.hpp    # a BASIC listing
   src/Marks.cpp     src/Marks.hpp      # the owner's marks, and how they are written
   src/Paths.cpp     src/Paths.hpp      # a path as the user sees it
-  src/Preset.cpp    src/Preset.hpp     # what Calc-U-1600 is given
+  src/Preset.cpp    src/Preset.hpp     # what the emulator is given
+  src/Product.hpp                      # the emulators
   src/Settings.cpp  src/Settings.hpp   # what this computer remembers
   src/SourceFile.cpp src/SourceFile.hpp  # what a program is loaded from
   src/TextFile.cpp  src/TextFile.hpp)  # a listing or instructions, edited
@@ -60,7 +61,7 @@ add_library(browser STATIC
   src/FormAbout.cpp    src/FormText.cpp      src/FormLink.cpp  src/FormManual.cpp  src/FormSetup.cpp
   src/Page.cpp         src/Page.hpp          # the tabs of a program
   src/DetailPanel.cpp  src/DetailPanel.hpp   # one program, and Launch
-  src/Emulator.hpp                           # Calc-U-1600
+  src/Emulator.hpp                           # Calc-U-1600 and Calc-U-59
   src/AboutDialog.cpp  src/AboutDialog.hpp   # the version
   src/Links.hpp                              # the project on the web
   src/MainWindow.cpp   src/MainWindow.hpp)

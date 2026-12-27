@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --script
-"""Runs the presets of `catalog-tool presets` in Calc-U-1600 without a window and lists what goes wrong:
+"""Runs the presets of `catalog-tool presets` in their emulators without a window and lists what goes wrong:
 run_presets.py CALCU FOLDER     (CALCU: the harness of a Calc-U build, library/harness/cli/calcu)
 
 A preset passes if it loads and no line of the display reads ERROR 20 seconds (emulated) after its last step.
@@ -19,7 +19,8 @@ calcu, folder = sys.argv[1], Path(sys.argv[2])
 def run(launch):
     with tempfile.TemporaryDirectory() as out:
         # The machine first, as a user would have it: a preset with `family:` is for the machine that runs.
-        command = [calcu, "--product", "c1600", "--output-folder", out, "model", launch["machine"], "then", "preset",
+        product = "c59" if launch["machine"].startswith("TI-") else "c1600"
+        command = [calcu, "--product", product, "--output-folder", out, "model", launch["machine"], "then", "preset",
                    launch["preset"], "then", "wait", "20s", "then", "display-text"]
         try:
             r = subprocess.run(command, capture_output=True, timeout=600)

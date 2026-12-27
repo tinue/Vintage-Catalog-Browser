@@ -115,9 +115,10 @@ void FilterPanel::show(const Filter& f, const Filter::Launched& launched) {
     const auto kinds = f.perKind(*catalog_, launched);
     kind_->clear();
     kind_->addItem("Any", Filter::Any);
-    // The two in the middle are part of the one above them.
+    // Those in the middle are part of the one above them.
     for (const auto& [k, name] : std::initializer_list<QPair<Filter::Kind, const char*>>{{Filter::WithProgram, "With a program"},
-             {Filter::Basic, "\u2003BASIC"}, {Filter::Code, "\u2003Machine code"}, {Filter::PresetOnly, "Preset only"}})
+             {Filter::Basic, "\u2003BASIC"}, {Filter::Code, "\u2003Machine code"},
+             {Filter::Keystrokes, "\u2003Keystroke program"}, {Filter::PresetOnly, "Preset only"}})
         kind_->addItem(QString("%1 (%2)").arg(QString::fromUtf8(name)).arg(kinds.value(k)), k);
     kind_->setCurrentIndex(kind_->findData(f.kind));
     language_->setCurrentIndex(qMax(0, language_->findData(f.language)));

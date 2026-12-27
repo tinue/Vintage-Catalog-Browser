@@ -44,7 +44,7 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
     };
     add(theme::body(20, QFont::Bold), kName);
     add(theme::body(13), "Version " + version());
-    add(theme::body(13), "Browses a catalog of programs for vintage pocket computers and calculators and starts them in Calc-U-1600.");
+    add(theme::body(13), "Browses a catalog of programs for vintage pocket computers and calculators and starts them in Calc-U-1600 or Calc-U-59.");
     add(theme::body(13), QString("%1, %2 · Qt %3").arg(QSysInfo::prettyProductName(), QSysInfo::currentCpuArchitecture(), qVersion()));
     add(theme::body(13), QString("<a href=\"%1\">GitHub</a> · <a href=\"%2\">Report a problem</a>").arg(links::kProject, links::kIssues));
     add(theme::body(12), "Copyright 2026 Martin Erzberger. Free software under the GNU General Public License, version 3 or later. "

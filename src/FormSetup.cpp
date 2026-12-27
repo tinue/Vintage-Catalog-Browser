@@ -155,18 +155,19 @@ public:
         machines->addWidget(machinesWrong_);
         rows->addLayout(machines);
 
-        auto* steps = column(nullptr, 5);
+        stepsBox_ = new QWidget;
+        auto* steps = column(stepsBox_, 5);
         steps->addWidget(fieldName("Steps"));
         stepRows_ = column(nullptr, 6);
         steps->addLayout(stepRows_);
         auto* more = row(10);
         auto* add = button("Add a step");
-        stepsWrong_ = wrongLabel("At least one step.");
+        stepsWrong_ = wrongLabel("At least one step, or a preset.");
         more->addWidget(add);
         more->addWidget(stepsWrong_, 1);
         more->addStretch();
         steps->addLayout(more);
-        rows->addLayout(steps);
+        rows->addWidget(stepsBox_);
         connect(add, &QPushButton::clicked, this, [this] {
             steps_ += Draft();
             rebuildSteps();
@@ -182,14 +183,14 @@ public:
         hardware->addWidget(fieldName("Needs"), 0, 1);
         hardware->addWidget(fieldName("Can also use"), 0, 2);
         const QStringList needs = edits::fields(v.needs), uses = edits::fields(v.optional);
-        const char* const examples[] = {"KB in total", "CE-163F or 32 KB", "", "CE-150, CE-1600P", "", "", "One line for the reader"};
         for (int i = 0; i < edits::kHardware.size(); ++i) {
             const QString& name = edits::kHardware[i];
             QLabel* l = label("", theme::body(13), name);
             l->setWordWrap(false);
             hardware->addWidget(l, i + 1, 0);
+            names_ += l;
             needs_ += lineEdit(name + ", needs", needs[i]);
-            needs_[i]->setPlaceholderText(examples[i]);
+            needs_[i]->setPlaceholderText(kExamples[i]);
             uses_ += lineEdit(name + ", can also use", uses[i]);
             hardware->addWidget(needs_[i], i + 1, 1);
             hardware->addWidget(uses_[i], i + 1, 2);
@@ -201,7 +202,7 @@ public:
 
         const auto pick = [this](const QString& now, const QString& types) { return choose(now, types); };
         presets_ = new FileList({"Calc-U presets", "On the machine of a preset, Launch uses the preset in place of the steps.", "Preset", "Add a preset",
-                                 "Remove the preset", "Calc-U presets (*.pc*);;All files (*)"}, v.presets, pick, [this] { touched(); });
+                                 "Remove the preset", "Calc-U presets (*.pc* *.ti5*);;All files (*)"}, v.presets, pick, [this] { touched(); });
         rows->addWidget(presets_);
         files_ = new FileList({"Other files it needs", "Such as a module definition that a preset names. The Preset tab shows them.", "Other file", "Add a file",
                                "Remove the file", "All files (*)"}, v.files, pick, [this] { edited(); });
@@ -231,7 +232,7 @@ public:
         whatWasTested_ = launched();
         started();
     }
-    void takeFocus() override { lines_.first().text->setFocus(); }
+    void takeFocus() override { (lines_.isEmpty() ? needs_[kSlot1] : lines_.first().text)->setFocus(); }
     void draft(Variant* v) const override {
         v->needs = hardware(needs_);
         v->needs.machines = machines_;
@@ -263,8 +264,10 @@ protected:
     }
     bool check() override {
         machinesWrong_->setVisible(machines_.isEmpty());
-        stepsWrong_->setVisible(steps_.isEmpty());
-        bool ok = !machines_.isEmpty() && !steps_.isEmpty();
+        const bool nothing = steps_.isEmpty() && presets_->named().isEmpty();
+        stepsWrong_->setVisible(nothing);
+        if (nothing) stepsBox_->show();
+        bool ok = !machines_.isEmpty() && !nothing;
         for (QLineEdit* e : {needs_[0], uses_[0]}) {
             const bool good = e->text().trimmed().isEmpty() || edits::isMemory(e->text());
             setWrong(e, !good);
@@ -333,7 +336,21 @@ private:
         return {};
     }
 
+    // A calculator has neither steps nor memory cards and drives. What the entry has all the same stays there.
+    void showWhatFits() {
+        const bool calculators = !machines_.isEmpty() && std::all_of(machines_.begin(), machines_.end(), format::isCalculator);
+        stepsBox_->setVisible(!calculators || !steps_.isEmpty());
+        for (int i = 0; i < needs_.size(); ++i) {
+            const bool fits = !calculators || i == kSlot1 || i == kPrinter || i == kOther || !needs_[i]->text().isEmpty() || !uses_[i]->text().isEmpty();
+            for (QWidget* w : {static_cast<QWidget*>(names_[i]), static_cast<QWidget*>(needs_[i]), static_cast<QWidget*>(uses_[i])}) w->setVisible(fits);
+        }
+        names_[kSlot1]->setText(calculators ? "Module" : edits::kHardware[kSlot1]);
+        needs_[kSlot1]->setPlaceholderText(calculators ? "ML" : kExamples[kSlot1]);
+        needs_[kPrinter]->setPlaceholderText(calculators ? "PC-100C" : kExamples[kPrinter]);
+    }
+
     void rebuildMachines() {
+        showWhatFits();
         clearLayout(chips_);
         for (const QString& m : machines_) {
             auto* chip = new QFrame;
@@ -520,6 +537,11 @@ private:
     bool narrow_ = false, stepsChanged_ = false;
     FlowLayout* chips_;
     QVBoxLayout* stepRows_;
+    // In edits::kHardware
+    static constexpr int kSlot1 = 1, kPrinter = 3, kOther = 6;
+    static constexpr const char* kExamples[] = {"KB in total", "CE-163F or 32 KB", "", "CE-150, CE-1600P", "", "", "One line for the reader"};
+    QWidget* stepsBox_;
+    QList<QLabel*> names_;
     FileList *presets_, *files_;
     QList<Line> lines_;
     QList<QLineEdit*> needs_, uses_;

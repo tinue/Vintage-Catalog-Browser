@@ -396,9 +396,8 @@ void DetailPanel::takeFocus() {
     tabbed_[Instructions]->setFocus();
 }
 
-void DetailPanel::setEmulator(bool installed, bool running) {
-    installed_ = installed;
-    running_ = running;
+void DetailPanel::setEmulators(const QHash<Product, Running>& all) {
+    emulators_ = all;
     if (program_) showLaunch();
 }
 
@@ -418,6 +417,8 @@ void DetailPanel::showLaunch() {
     if (form_) form_->draft(&v);
     const QString chosen = runOn_->currentText(), machine = v.runsOn(chosen) || v.needs.machines.isEmpty() ? chosen : v.needs.machines.first();
     launch_ = preset::plan(*catalog_, *program_, v, machine);
+    const Running emulator = emulators_.value(launch_.product);
+    const QString called = nameOf(launch_.product);
     const QString arrow = QString::fromUtf8(" \u2192 ");
     line_->setTextFormat(Qt::PlainText);
     line_->setText((QStringList{QStringList(QStringList{machine} + v.needs.phrases()).join(", ")} + launch_.loaded).join(arrow));
@@ -433,14 +434,14 @@ void DetailPanel::showLaunch() {
         noteRows_->addWidget(text, i + 1, 1);
     }
     notes_->setVisible(!steps.isEmpty());
-    go_->setText(reader_ && running_ ? "Start again" : "Launch");
-    go_->setEnabled(installed_ && launch_.possible());
+    go_->setText(reader_ && emulator.running ? "Start again" : "Launch");
+    go_->setEnabled(emulator.installed && launch_.possible());
     const bool left = std::any_of(launch_.byHand.begin(), launch_.byHand.end(), [](const Launch::ByHand& h) { return h.typed; });
     const QString then = left ? " The program is only loaded: you start it." : "";
     hint_->setText(!launch_.possible() ? launch_.refusal
-                   : !installed_       ? "Calc-U-1600 is not installed."
+                   : !emulator.installed ? called + " is not installed."
                    : !problem_.isEmpty() ? problem_
-                   : running_ ? "Uses the Calc-U-1600 that is open. Its current machine is replaced." + then
-                              : "Starts Calc-U-1600 in its own window." + then);
+                   : emulator.running    ? "Uses the " + called + " that is open. Its current machine is replaced." + then
+                              : "Starts " + called + " in its own window." + then);
     emit buttonsChanged();
 }

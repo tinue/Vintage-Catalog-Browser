@@ -213,6 +213,11 @@ protected:
 private:
     static QString yearOf(const Variant& v) { return v.year ? QString::number(v.year) : QString(); }
 
+    bool calculators() const {
+        const QStringList& all = edition().needs.machines;
+        return std::all_of(all.begin(), all.end(), format::isCalculator);
+    }
+
     // ── Screenshots ──
     struct Shot {
         QString file, caption, variant;
@@ -259,7 +264,8 @@ private:
         rows->addLayout(box);
         connect(add, &QPushButton::clicked, this, [this] {
             if (const Copied c = copied(); !c.picture.isNull()) paste(c.picture);
-            else tellPaste("There is no picture on the clipboard. In Calc-U-1600, choose Edit > Copy Screen.", true);
+            else tellPaste(calculators() ? "There is no picture on the clipboard. In Calc-U-59, copy the paper of the printer."
+                                         : "There is no picture on the clipboard. In Calc-U-1600, choose Edit > Copy Screen.", true);
         });
         rebuild();
     }

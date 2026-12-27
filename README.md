@@ -1,11 +1,12 @@
 # Vintage Catalog Browser
 
-A desktop program to browse a catalog of programs for vintage pocket computers and calculators and start them in Calc-U-1600.
+A desktop program to browse a catalog of programs for vintage pocket computers and calculators and start them in the emulators
+Calc-U-1600 (Sharp) and Calc-U-59 (TI-58, TI-58C and TI-59).
 
 Open a catalog with **File > Open Catalog…** (a `*.catalog.yaml` file). The program remembers it. After you change the
 file in another program, choose **File > Reload**.
 
-**Launch** gives the program to the installed Calc-U-1600. It uses the preset that the catalog names, or makes one from the
+**Launch** gives the program to the installed Calc-U-1600 or Calc-U-59, whichever has its machine. It uses the preset that the catalog names, or makes one from the
 entry's `requires` and `load` keys. Only these formal keys count. If the entry has
 steps by hand (`note`), Launch loads the program and does not start it: the window lists what you do, in order. If nothing
 can be loaded, Launch is off and the line below the button says why. Launching works on macOS only.
@@ -31,6 +32,7 @@ edits and rates the program that is shown.
 |---|---|
 | With a program | load at least one program |
 | BASIC, Machine code | load such a program, whatever else they load |
+| Keystroke program | have a preset for a TI-58, TI-58C or TI-59, which holds the program |
 | Preset only | load none: they only set up a machine or type commands |
 
 The steps of Launch decide this. An entry that loads no file but types numbered lines in PRO mode has a BASIC program too;
@@ -55,11 +57,12 @@ go elsewhere with changes, the window asks first.
 | Source | The text of the listing (`.bas`) or assembly source (`.asm`). Machine code and tokenized BASIC have no text to edit |
 | Preset | The text of the preset file. Setup names the files, adds and removes them. Launch uses a preset in place of the steps, so the two can differ. The other files that a preset needs, such as a module definition, are here too, only to read |
 | Manual | The list of manuals: files or web addresses |
-| Setup | Machines, the steps of Launch, hardware, presets, the other files they need and whether the program was started with these steps |
+| Setup | Machines, the steps of Launch (a calculator has none: its preset is the program), hardware, presets, the other files they need and whether the program was started with these steps |
 
 - **Paste screenshot**, on About, or Cmd+V anywhere in that form, adds the picture that is on the clipboard: in Calc-U-1600,
   choose **Edit > Copy Screen**, then paste here and type a caption. Save writes its dots as a PNG file beside the program's other
   pictures, or into a folder `img` beside the program. × takes a picture out of the catalog; its file stays.
+- For a program of a calculator, copy the paper of the printer in Calc-U-59 and paste that.
 - A picture with as many dots as a display has, or a whole multiple, holds just the dots. The browser draws them with the
   gaps and the colours that Calc-U-1600 uses for the machine. Any other picture is shown as it is. The sizes: 156 x 32
   (PC-1600), 156 x 7 (PC-1500), 120 x 7 (PC-1403, 1460), 80 x 7 (PC-1401, 1402, 1421), 150 x 32 (PC-1350, 1360) and

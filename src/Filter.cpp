@@ -21,6 +21,7 @@ bool Filter::isOf(const Program& p, Kind kind) {
         case WithProgram: return p.hasProgram();
         case Basic: return any([](const Variant& v) { return v.basic(); });
         case Code: return any([](const Variant& v) { return v.code(); });
+        case Keystrokes: return any([](const Variant& v) { return v.keystrokes(); });
         case PresetOnly: return !p.hasProgram();
     }
     return true;
@@ -68,7 +69,7 @@ QHash<Filter::Kind, int> Filter::perKind(const Catalog& c, const Launched& launc
     QHash<Kind, int> n;
     for (const Program& p : c.programs)
         if (passes(p, launched, Type))
-            for (const Kind k : {Any, WithProgram, Basic, Code, PresetOnly}) n[k] += isOf(p, k);
+            for (const Kind k : {Any, WithProgram, Basic, Code, Keystrokes, PresetOnly}) n[k] += isOf(p, k);
     return n;
 }
 

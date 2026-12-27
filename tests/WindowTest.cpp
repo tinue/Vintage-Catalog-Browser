@@ -32,17 +32,20 @@
 
 class FakeEmulator : public Emulator {
 public:
-    bool here = true, runs = false, works = true;
+    bool here = true, works = true;
+    QHash<Product, bool> runs;
     QStringList presets;
-    bool installed() const override { return here; }
-    bool running() const override { return runs; }
-    void open(const QString& p) override {
+    QList<Product> products;   // each preset's
+    bool installed(Product p) const override { return here || p == Product::CalcU59; }
+    bool running(Product p) const override { return runs.value(p); }
+    void open(Product to, const QString& p) override {
         presets += p;
-        set(true);
+        products += to;
+        set(true, to);
         if (works) emit opened(p);
     }
-    void set(bool on) {
-        runs = on;
+    void set(bool on, Product p = Product::CalcU1600) {
+        runs[p] = on;
         emit changed();
     }
 };
@@ -573,7 +576,7 @@ private slots:
         QVERIFY2(w->open(fx->file(), &error), qPrintable(error));
         auto* kind = named<QComboBox>("Type of program");
         QCOMPARE(kind->itemText(1), "With a program (3)");
-        QCOMPARE(kind->itemText(4), "Preset only (0)");
+        QCOMPARE(kind->itemText(5), "Preset only (0)");
         w->select("byhand");
         QTRY_VERIFY(says("BASIC, typed by Launch"));
         button("Source")->click();
@@ -581,8 +584,8 @@ private slots:
         QVERIFY(says("Typed by Launch"));
         QVERIFY(!button("Edit")->isEnabled());
         QVERIFY(!button("Change link…"));
-        kind->setCurrentIndex(4);
-        emit kind->activated(4);
+        kind->setCurrentIndex(5);
+        emit kind->activated(5);
         QCOMPARE(w->findChild<ProgramList*>("programs")->model()->rowCount(), 0);
         QCOMPARE(kind->currentText(), "Preset only (0)");
     }
@@ -1066,10 +1069,57 @@ private slots:
         QVERIFY(!button("Launch")->isEnabled());
         QVERIFY(says("Calc-U-1600 is not installed."));
     }
+    void launchesCalculators() {
+        fx->write("test.catalog.yaml", Fixture::text() + Fixture::calculator());
+        fx->write("sum.ti59", "format-version: 2\nmodel: TI-59\n");
+        QString error;
+        QVERIFY2(w->open(fx->file(), &error), qPrintable(error));
+        emulator->here = false;   // Calc-U-1600 only
+        emulator->set(true);
+        w->select("sum");
+        QVERIFY(says("Calc-U-59 is not running"));
+        QVERIFY(says("Starts Calc-U-59 in its own window."));
+        QVERIFY(says("sum.ti59"));
+        QTRY_VERIFY(says("Keystroke program"));
+        QVERIFY(says("ML module; PC-100C"));
+        button("Launch")->click();
+        QCOMPARE(emulator->products, QList<Product>{Product::CalcU59});
+        QCOMPARE(emulator->presets, QStringList{fx->at("sum.ti59")});
+        QVERIFY(says("Uses the Calc-U-59 that is open."));
+        QVERIFY(says("Launched once") || w->reading());
+        button("Back to catalog")->click();
+        w->select("snake");
+        QVERIFY(says("Calc-U-1600 is running"));
+        QVERIFY(says("Calc-U-1600 is not installed."));
+    }
+    void editsTheSetupOfACalculator() {
+        const QByteArray text = Fixture::text() + Fixture::calculator();
+        fx->write("test.catalog.yaml", text);
+        fx->write("sum.ti59", "model: TI-59\n");
+        fx->write("sum.ti58", "model: TI-58\n");
+        QString error;
+        QVERIFY2(w->open(fx->file(), &error), qPrintable(error));
+        w->select("sum");
+        button("Setup")->click();
+        button("Edit")->click();
+        QVERIFY(says("Module") && !says("Disk drive") && !button("Add a step"));
+        field("Printer, needs")->clear();
+        field("Printer, can also use")->setText("PC-100C");
+        button("Save")->click();
+        QVERIFY(!w->detail()->form());
+        QCOMPARE(onDisk(), QByteArray(text).replace("      printer: [PC-100C]\n", "    optional:\n      printer: [PC-100C]\n"));
+        // Without its preset there is nothing left
+        button("Edit")->click();
+        named<QPushButton>("Remove the preset")->click();
+        button("Save")->click();
+        QVERIFY(w->detail()->form());
+        QVERIFY(says("At least one step, or a preset."));
+        button("Cancel")->click();
+    }
     void tellsWhatWentWrong() {
         w->select("snake");
         button("Launch")->click();
-        emit emulator->failed("no");
+        emit emulator->failed(Product::CalcU1600, "no");
         QVERIFY(says("Calc-U-1600 could not be started: no"));
     }
     // With CATALOG_LAUNCH=1: the installed Calc-U-1600 is started, gets a second program and quits by hand or

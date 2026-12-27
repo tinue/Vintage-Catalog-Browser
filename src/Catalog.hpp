@@ -72,7 +72,7 @@ struct Variant {
     QString homepage, download;   // web addresses
     QString source, rights;       // `source`: a web address or words
     Hardware needs, optional;
-    QList<Step> load;
+    QList<Step> load;     // may be empty if there are `presets`
     QStringList presets, files, tested;   // `files`: others that it needs, such as a module that a preset names
     QString knownProblem;
     Work work;
@@ -82,6 +82,7 @@ struct Variant {
     QStringList typedProgram() const;
     bool basic() const;   // a file, or typed
     bool code() const;    // machine code or an assembly source
+    bool keystrokes() const;   // the preset of a calculator
     bool hasProgram() const;
     bool operator==(const Variant&) const = default;
 };

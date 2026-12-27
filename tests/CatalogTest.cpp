@@ -142,6 +142,41 @@ private slots:
         }
         QCOMPARE(c.id, "test");
     }
+    void calculators() {
+        Catalog m;
+        QString error;
+        const QByteArray t = Fixture::text() + Fixture::calculator();
+        QVERIFY2(Catalog::parse(t, fx.file(), &m, &error), qPrintable(error));
+        const Program& p = *m.find("sum");
+        const Variant& v = p.variants[0];
+        QVERIFY(v.load.isEmpty() && v.keystrokes() && p.hasProgram() && !v.basic() && !v.code());
+        QCOMPARE(v.needs.phrases(), QStringList({"ML module", "PC-100C"}));
+        Filter f;
+        f.kind = Filter::Keystrokes;
+        QCOMPARE(ids(m, f), QStringList({"sum"}));
+        Launch l = preset::plan(m, p, v, "TI-59");
+        QCOMPARE(l.product, Product::CalcU59);
+        QCOMPARE(l.refusal, "The preset sum.ti59 is missing.");
+        fx.write("sum.ti59", "model: TI-59\n");
+        l = preset::plan(m, p, v, "TI-59");
+        QVERIFY(l.possible() && l.text.isEmpty());
+        QCOMPARE(l.file, fx.at("sum.ti59"));
+        QCOMPARE(l.loaded, QStringList{"sum.ti59"});
+        QCOMPARE(preset::plan(m, p, v, "TI-58").refusal, "The catalog names no preset for the TI-58.");
+        QCOMPARE(preset::plan(m, *m.find("snake"), m.find("snake")->variants[0], "PC-1600").product, Product::CalcU1600);
+        // The other way round, and a pocket computer without steps
+        QByteArray u = QByteArray(t).replace("[TI-59]", "[TI-58, TI-58C]").replace("sum.ti59", "sum.ti58c");
+        QVERIFY(Catalog::parse(u, fx.file(), &m, &error));
+        QVERIFY(!preset::plan(m, *m.find("sum"), m.find("sum")->variants[0], "TI-58").possible());
+        QVERIFY(Catalog::parse(QByteArray(t).replace("[TI-59]", "[PC-1500]"), fx.file(), &m, &error));
+        QCOMPARE(preset::plan(m, *m.find("sum"), m.find("sum")->variants[0], "PC-1500").refusal, "The catalog names no preset for the PC-1500, and no steps.");
+        // Steps can go if there is a preset, and come back
+        u = edited(Fixture::text(), {{"snake", {}, {"presets"}, edits::list({"a.pc1600"})}, {"snake", {}, {"load"}, {}}});
+        QVERIFY2(!u.contains("snake.bas\n      - type: RUN"), u);
+        QString why;
+        edited(Fixture::text(), {{"snake", {}, {"load"}, {}}}, &why);
+        QVERIFY2(why.contains("\"load\" is missing"), qPrintable(why));
+    }
     void versionAndYear() {
         Catalog m;
         QString error;

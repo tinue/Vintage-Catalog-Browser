@@ -49,6 +49,7 @@ QString Form::besideProgram() const {
     static const QRegularExpression suffix("\\.[^./]*$");
     for (const Step& s : edition().load)
         if (s.isFile()) return QString(s.text).remove(suffix);
+    if (!edition().presets.isEmpty()) return QString(edition().presets.first()).remove(suffix);
     return program().id;
 }
 

@@ -27,7 +27,8 @@ public:
     void show(const Program* p, const QString& machine);
     void setReader(bool on);
     void takeFocus();   // for reading: no key changes anything
-    void setEmulator(bool installed, bool running);
+    struct Running { bool installed = false, running = false; };
+    void setEmulators(const QHash<Product, Running>& all);
     void setProblem(const QString& text);   // of the last launch, in place of the hint
     void refresh();                         // the colours have changed
     void showMarks();                       // they have changed
@@ -83,7 +84,8 @@ private:
     QString filterMachine_;
     int variant_ = 0;
     Tab tab_ = About;
-    bool reader_ = false, installed_ = false, running_ = false;
+    bool reader_ = false;
+    QHash<Product, Running> emulators_;
     Launch launch_;
     QString problem_;
 

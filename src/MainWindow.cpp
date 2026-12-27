@@ -170,6 +170,7 @@ MainWindow::MainWindow(Emulator* emulator, const QString& settings, QWidget* par
     connect(detail_, &DetailPanel::saveWanted, this, &MainWindow::save);
     connect(detail_, &DetailPanel::editing, save_, &QAction::setEnabled);
     connect(detail_, &DetailPanel::buttonsChanged, this, &MainWindow::showActions);
+    connect(detail_, &DetailPanel::buttonsChanged, this, &MainWindow::showState);
     connect(detail_, &DetailPanel::marked, this, &MainWindow::mark);
     connect(detail_, &DetailPanel::retried, this, [this] { if (unsaved_) mark(marks::Change(*unsaved_)); });
     connect(emulator_, &Emulator::opened, this, [this](const QString& preset) {
@@ -179,14 +180,14 @@ MainWindow::MainWindow(Emulator* emulator, const QString& settings, QWidget* par
             detail_->setProblem("The launch was not counted: " + paths::shown(settings_.path()) + " can't be written.");
         showChanged();
     });
-    connect(emulator_, &Emulator::changed, this, &MainWindow::showEmulator);
-    connect(emulator_, &Emulator::failed, detail_, [this](const QString& why) { detail_->setProblem("Calc-U-1600 could not be started: " + why); });
+    connect(emulator_, &Emulator::changed, this, &MainWindow::showEmulators);
+    connect(emulator_, &Emulator::failed, detail_, [this](Product p, const QString& why) { detail_->setProblem(nameOf(p) + " could not be started: " + why); });
 
     setMinimumSize(kSmallest);
     resize(1360, 880);
     band_->setEnabled(false);
     setWall(false);
-    showEmulator();
+    showEmulators();
 }
 
 void MainWindow::buildMenu() {
@@ -580,11 +581,18 @@ void MainWindow::setWall(bool on) {
     showActions();
 }
 
-void MainWindow::showEmulator() {
-    const bool runs = emulator_->running();
+void MainWindow::showEmulators() {
+    QHash<Product, DetailPanel::Running> all;
+    for (const Product p : kProducts) all[p] = {emulator_->installed(p), emulator_->running(p)};
+    detail_->setEmulators(all);
+    showState();
+}
+
+void MainWindow::showState() {
+    const Product p = detail_->launch().product;
+    const bool runs = emulator_->running(p);
     dot_->setOn(runs);
-    state_->setText(runs ? "Calc-U-1600 is running" : "Calc-U-1600 is not running");
-    detail_->setEmulator(emulator_->installed(), runs);
+    state_->setText(nameOf(p) + (runs ? " is running" : " is not running"));
 }
 
 void MainWindow::launch() {
@@ -597,7 +605,7 @@ void MainWindow::launch() {
     if (!reading_) setReading(true);
     detail_->setProblem({});
     launches_[file] = {open_.catalog.id, detail_->program()->id, detail_->variant().id};
-    emulator_->open(file);
+    emulator_->open(l.product, file);
 }
 
 void MainWindow::setReading(bool on) {
