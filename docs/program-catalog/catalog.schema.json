@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sharp program catalog, format-version 1 (draft)",
+  "title": "Vintage program catalog, format-version 1 (draft)",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "format-version", "catalog-name", "programs"],
   "properties": {
-    "format": {"const": "sharp-program-catalog"},
+    "format": {"const": "vintage-program-catalog"},
     "format-version": {"const": 1},
     "catalog-name": {"$ref": "#/$defs/line"},
     "description": {"$ref": "#/$defs/line"},

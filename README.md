@@ -1,6 +1,6 @@
-# Sharp Catalog Browser
+# Vintage Catalog Browser
 
-A desktop program to browse a catalog of programs for Sharp pocket computers and start them in Calc-U-1600.
+A desktop program to browse a catalog of programs for vintage pocket computers and calculators and start them in Calc-U-1600.
 
 Open a catalog with **File > Open Catalog…** (a `*.catalog.yaml` file). The program remembers it. After you change the
 file in another program, choose **File > Reload**.
@@ -78,7 +78,7 @@ You need CMake, Ninja and Qt 6.5 or later. With Qt's PDF module, manuals also ap
 ```sh
 cmake -B build -G Ninja && cmake --build build
 ctest --test-dir build
-open build/Sharp-Catalog-Browser.app
+open build/Vintage-Catalog-Browser.app
 ```
 
 ## Release

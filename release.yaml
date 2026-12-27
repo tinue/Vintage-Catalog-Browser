@@ -7,7 +7,7 @@
 #   release --local    build it and install it in /Applications; nothing goes to GitHub
 #   release            the same, and publish it as the GitHub pre-release v0.9.0-pre
 
-name: Sharp-Catalog-Browser
+name: Vintage-Catalog-Browser
 
 version:
   preset: cmake   # set(APP_VERSION "…") in CMakeLists.txt

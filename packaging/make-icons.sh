@@ -19,4 +19,4 @@ cp "$tmp/Assets.car" "$tmp/AppIcon.icns" macos/
   sed -e '/^<svg/d' -e '/^<\/svg/d' macos/AppIcon.icon/Assets/catalog.svg
   echo '</g></svg>'
 } > "$tmp/icon.svg"
-rsvg-convert -w 256 -h 256 "$tmp/icon.svg" -o linux/sharp-catalog-browser.png
+rsvg-convert -w 256 -h 256 "$tmp/icon.svg" -o linux/vintage-catalog-browser.png

@@ -29,7 +29,7 @@ class CatalogTest : public QObject {
     Catalog only(const QByteArray& load, const QString& machine = "PC-1600", const QByteArray& needs = {}) const {
         Catalog one;
         QString error;
-        const QByteArray text = "format: sharp-program-catalog\nformat-version: 1\ncatalog-name: T\ncategories:\n  a: A\nprograms:\n  - id: x\n    name: X\n    tagline: x\n    abstract: x\n"
+        const QByteArray text = "format: vintage-program-catalog\nformat-version: 1\ncatalog-name: T\ncategories:\n  a: A\nprograms:\n  - id: x\n    name: X\n    tagline: x\n    abstract: x\n"
                                 "    category: a\n    requires:\n      machines: [" + machine.toUtf8() + "]\n" + needs + "    load:\n" + load;
         if (!Catalog::parse(text, fx.file(), &one, &error)) qFatal("%s", qPrintable(error));
         return one;

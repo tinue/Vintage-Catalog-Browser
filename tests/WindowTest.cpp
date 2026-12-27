@@ -211,7 +211,7 @@ private slots:
     void tellsItsVersion() {
         const QRegularExpression form(R"(^\d+\.\d+\.\d+ \((unknown|(pre-)?[0-9a-f]+(-dirty)?)\)$)");
         QVERIFY2(form.match(AboutDialog::version()).hasMatch(), qPrintable(AboutDialog::version()));
-        QCOMPARE(item("Help", "About Sharp Catalog Browser")->menuRole(), QAction::AboutRole);
+        QCOMPARE(item("Help", "About Vintage Catalog Browser")->menuRole(), QAction::AboutRole);
         AboutDialog about;
         about.show();
         QVERIFY(std::ranges::any_of(about.findChildren<QLabel*>(), [](QLabel* l) { return l->text().contains(AboutDialog::version()); }));

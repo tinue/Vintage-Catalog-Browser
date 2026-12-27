@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "SourceView.hpp"
+#include "Text.hpp"
 #include "Theme.hpp"
 
 DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
@@ -354,7 +355,7 @@ void DetailPanel::end() {
 bool DetailPanel::leave() {
     if (!form_) return true;
     if (form_->dirty()) {
-        QMessageBox box(QMessageBox::NoIcon, "Sharp Program Catalog", "Save the changes to " + program_->name + "?", QMessageBox::NoButton, this);
+        QMessageBox box(QMessageBox::NoIcon, text::kTitle, "Save the changes to " + program_->name + "?", QMessageBox::NoButton, this);
         box.setTextFormat(Qt::PlainText);
         box.setInformativeText("You are leaving the form. Without Save the changes are lost.");
         QPushButton* save = box.addButton("Save", QMessageBox::AcceptRole);

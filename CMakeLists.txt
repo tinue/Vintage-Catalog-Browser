@@ -1,4 +1,4 @@
-# Sharp Catalog Browser: Qt 6 Widgets.
+# Vintage Catalog Browser: Qt 6 Widgets.
 #
 #   cmake -B build -G Ninja && cmake --build build
 #   ctest --test-dir build
@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.21)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "15.8" CACHE STRING "Minimum macOS version")
 # The version; ReleaseIt (release.yaml) reads and raises it here
 set(APP_VERSION "0.9.0")
-project(SharpCatalogBrowser VERSION ${APP_VERSION} LANGUAGES CXX)
+project(VintageCatalogBrowser VERSION ${APP_VERSION} LANGUAGES CXX)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
@@ -91,22 +91,22 @@ endif()
 file(GLOB fonts RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS fonts/*.ttf)
 qt_add_resources(browser fonts PREFIX / FILES ${fonts})
 # The window's icon (macOS takes the bundle's)
-qt_add_resources(browser icon PREFIX / BASE packaging/linux FILES packaging/linux/sharp-catalog-browser.png)
+qt_add_resources(browser icon PREFIX / BASE packaging/linux FILES packaging/linux/vintage-catalog-browser.png)
 
-qt_add_executable(Sharp-Catalog-Browser MACOSX_BUNDLE WIN32 src/main.cpp)
-target_link_libraries(Sharp-Catalog-Browser PRIVATE browser)
-set_target_properties(Sharp-Catalog-Browser PROPERTIES
+qt_add_executable(Vintage-Catalog-Browser MACOSX_BUNDLE WIN32 src/main.cpp)
+target_link_libraries(Vintage-Catalog-Browser PRIVATE browser)
+set_target_properties(Vintage-Catalog-Browser PROPERTIES
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in
   MACOSX_BUNDLE_ICON_FILE AppIcon
   MACOSX_BUNDLE_COPYRIGHT "Copyright (C) 2026 Martin Erzberger"
-  MACOSX_BUNDLE_BUNDLE_NAME "Sharp Catalog Browser"
-  MACOSX_BUNDLE_GUI_IDENTIFIER ch.erzberger.sharp-catalog-browser
+  MACOSX_BUNDLE_BUNDLE_NAME "Vintage Catalog Browser"
+  MACOSX_BUNDLE_GUI_IDENTIFIER ch.erzberger.vintage-catalog-browser
   MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
   MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
 if(APPLE)
   # Made by packaging/make-icons.sh
   set(icons ${CMAKE_CURRENT_SOURCE_DIR}/packaging/macos/AppIcon.icns ${CMAKE_CURRENT_SOURCE_DIR}/packaging/macos/Assets.car)
-  target_sources(Sharp-Catalog-Browser PRIVATE ${icons})
+  target_sources(Vintage-Catalog-Browser PRIVATE ${icons})
   set_source_files_properties(${icons} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 endif()
 

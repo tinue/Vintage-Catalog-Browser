@@ -28,7 +28,7 @@ struct Fixture {
     }
 
     static QByteArray text() {
-        return R"(format: sharp-program-catalog
+        return R"(format: vintage-program-catalog
 format-version: 1
 catalog-name: Test
 categories:

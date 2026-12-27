@@ -361,8 +361,8 @@ Program program(const YamlNode& node) {
 
 Catalog catalog(const YamlNode& root) {
     // The version before all other keys: a newer file says so.
-    if (!root.isMap() || !root.has("format") || Keys::string(*root.find("format"), "format") != "sharp-program-catalog")
-        throw Refused{0, "This is not a program catalog (format: sharp-program-catalog)."};
+    if (!root.isMap() || !root.has("format") || Keys::string(*root.find("format"), "format") != "vintage-program-catalog")
+        throw Refused{0, "This is not a program catalog (format: vintage-program-catalog)."};
     std::string error;
     if (!calcu::formats::requireFormatVersion(root, 1, "catalog", &error)) {
         const YamlNode* n = root.find("format-version");

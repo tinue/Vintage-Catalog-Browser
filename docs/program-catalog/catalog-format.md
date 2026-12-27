@@ -2,8 +2,8 @@
 
 > **Draft 8, 2026-12-27.** Open points: §9.
 
-A program catalog describes a collection of programs for Sharp pocket computers, so that software can browse it and
-load a program from it. It consists of:
+A program catalog describes a collection of programs for vintage pocket computers and calculators, so that software
+can browse it and load a program from it. It consists of:
 
 - **one YAML file**, `<name>.catalog.yaml`: everything except the instructions;
 - **Markdown files** with the instructions, one for each program or variant;
@@ -34,7 +34,7 @@ it (§6.1). The name of a program stays as its author wrote it.
 
 | Key | Required | Value |
 |---|:---:|---|
-| `format` | yes | `sharp-program-catalog` |
+| `format` | yes | `vintage-program-catalog` |
 | `format-version` | yes | `1` |
 | `catalog-name` | yes | Name of the collection |
 | `description` | no | One line |
@@ -332,7 +332,7 @@ their place.
 ## 7. Example
 
 ```yaml
-format: sharp-program-catalog
+format: vintage-program-catalog
 format-version: 1
 catalog-name: PC-1600 programs
 

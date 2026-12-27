@@ -352,7 +352,7 @@ Launch plan(const Catalog& c, const Program& p, const Variant& v, const QString&
         Script script(c, *m, stem, &own);
         for (const Step& s : v.load) script.add(s);
         script.finish();
-        own.text = "# Made by Sharp Catalog Browser from the catalog's load steps.\nformat-version: 2\nmodel: " + QByteArray(m->name) + '\n' +
+        own.text = "# Made by Vintage Catalog Browser from the catalog's load steps.\nformat-version: 2\nmodel: " + QByteArray(m->name) + '\n' +
                    build.lines() + script.text();
         own.name = stem + '.' + m->extension;
         return own;

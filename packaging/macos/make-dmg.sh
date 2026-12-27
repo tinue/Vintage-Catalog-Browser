@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the app for release and packs it into build/release/dmg/Sharp-Catalog-Browser-mac-aarch64.dmg: with Qt
+# Builds the app for release and packs it into build/release/dmg/Vintage-Catalog-Browser-mac-aarch64.dmg: with Qt
 # inside, signed with the Developer ID, notarized and stapled. ReleaseIt runs it (release.yaml).
 #
 #   packaging/macos/make-dmg.sh                 # the DMG
@@ -22,7 +22,7 @@ for a in "$@"; do
 done
 if ((install && !notarize)); then echo "make-dmg.sh: only a notarized app is installed" >&2; exit 2; fi
 
-name=Sharp-Catalog-Browser
+name=Vintage-Catalog-Browser
 tree=build/release
 stage=$tree/stage          # what the DMG holds
 app=$stage/$name.app
@@ -88,7 +88,7 @@ codesign --verify --deep --strict $app
 
 echo "== DMG"
 ln -s /Applications $stage/Applications
-hdiutil create -quiet -volname "Sharp Catalog Browser" -srcfolder $stage -ov -format UDZO $dmg
+hdiutil create -quiet -volname "Vintage Catalog Browser" -srcfolder $stage -ov -format UDZO $dmg
 codesign --force --timestamp --sign "$identity" $dmg
 if ((notarize)); then
   echo "== Notarize"

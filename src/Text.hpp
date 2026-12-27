@@ -7,6 +7,8 @@
 
 namespace text {
 
+inline constexpr auto kTitle = "Vintage Program Catalog";   // of the window and its questions
+
 // "de": "German".
 inline QString language(const QString& code) {
     const QLocale::Language l = QLocale::codeToLanguage(code);

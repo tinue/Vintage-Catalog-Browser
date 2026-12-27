@@ -9,11 +9,11 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     QApplication::setOrganizationName("Erzberger");
     QApplication::setOrganizationDomain("erzberger.ch");
-    QApplication::setApplicationName("Sharp-Catalog-Browser");
-    QApplication::setApplicationDisplayName("Sharp Catalog Browser");
+    QApplication::setApplicationName("Vintage-Catalog-Browser");
+    QApplication::setApplicationDisplayName("Vintage Catalog Browser");
     QApplication::setApplicationVersion(APP_VERSION);
 #ifndef Q_OS_MACOS
-    QApplication::setWindowIcon(QIcon(":/sharp-catalog-browser.png"));
+    QApplication::setWindowIcon(QIcon(":/vintage-catalog-browser.png"));
 #endif
     theme::apply(app);
     MainWindow w(Emulator::create(nullptr));

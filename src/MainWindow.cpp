@@ -34,12 +34,11 @@
 #include "TextFile.hpp"
 #include "Theme.hpp"
 
-static constexpr auto kTitle = "Sharp Program Catalog";
 static constexpr QSize kSmallest{1020, 640}, kSmallestReader{400, 480};
 
 MainWindow::MainWindow(Emulator* emulator, QWidget* parent) : QMainWindow(parent), emulator_(emulator) {
     emulator_->setParent(this);
-    setWindowTitle(kTitle);
+    setWindowTitle(text::kTitle);
     auto* central = new QWidget;
     central->setObjectName("central");
     auto* all = new QVBoxLayout(central);
@@ -288,11 +287,11 @@ void MainWindow::buildMenu() {
 #endif
 
     QMenu* help = menuBar()->addMenu("&Help");
-    web(help, "Sharp Catalog Browser &Help", links::kHelp)->setShortcut(QKeySequence::HelpContents);
+    web(help, "Vintage Catalog Browser &Help", links::kHelp)->setShortcut(QKeySequence::HelpContents);
     web(help, "Catalog &Format", links::kFormat);
     web(help, "&Report a Problem", links::kIssues);
     help->addSeparator();
-    add(help, "&About Sharp Catalog Browser", {}, [this] { AboutDialog(this).exec(); })->setMenuRole(QAction::AboutRole);
+    add(help, "&About Vintage Catalog Browser", {}, [this] { AboutDialog(this).exec(); })->setMenuRole(QAction::AboutRole);
     add(help, "About &Qt", {}, [] { QApplication::aboutQt(); })->setMenuRole(QAction::AboutQtRole);
     showRecent();
 }
@@ -340,7 +339,7 @@ void MainWindow::openOrTell(const QString& file) {
 }
 
 void MainWindow::warn(const QString& what, const QString& why) {
-    QMessageBox box(QMessageBox::Warning, kTitle, what, QMessageBox::Ok, this);
+    QMessageBox box(QMessageBox::Warning, text::kTitle, what, QMessageBox::Ok, this);
     box.setInformativeText(why);
     box.exec();
 }
@@ -498,7 +497,7 @@ void MainWindow::edit(Form::Kind kind) {
 }
 
 bool MainWindow::replaceChanged(const QString& what) {
-    QMessageBox box(QMessageBox::Warning, kTitle, what + " has changed on the disk.", QMessageBox::NoButton, this);
+    QMessageBox box(QMessageBox::Warning, text::kTitle, what + " has changed on the disk.", QMessageBox::NoButton, this);
     box.setTextFormat(Qt::PlainText);
     box.setInformativeText("Somebody has changed it since you began to edit. If you replace it, that change is lost.");
     QPushButton* replace = box.addButton("Replace", QMessageBox::DestructiveRole);
@@ -610,7 +609,7 @@ void MainWindow::setReading(bool on) {
     if (on) browsing_ = whole ? QByteArray() : saveGeometry();
     detail_->setReader(on);
     setWall(on ? wall_ : false);
-    setWindowTitle(on ? detail_->program()->name : kTitle);
+    setWindowTitle(on ? detail_->program()->name : text::kTitle);
     centralWidget()->setFocus();   // not the stars, where a digit would rate
     if (on) detail_->takeFocus();
     else list_->setFocus();
