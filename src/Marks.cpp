@@ -55,7 +55,3 @@ edits::Changes marks::changes(const Change& c) {
         return QList{written(then, c)};
     };
 }
-
-bool marks::edit(const QByteArray& text, const QString& file, const Change& c, QByteArray* out, Catalog* result, QString* error) {
-    return edits::edit(text, file, changes(c), out, result, error);
-}

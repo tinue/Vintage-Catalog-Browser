@@ -7,7 +7,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
-#include "Catalog.hpp"
+#include "CatalogFile.hpp"
 
 struct Fixture {
     QTemporaryDir dir;
@@ -108,9 +108,9 @@ programs:
         i.save(at("snake.png"));
     }
     Catalog catalog() const {
-        Catalog c;
+        CatalogFile f;
         QString error;
-        if (!Catalog::read(file(), &c, &error)) qFatal("%s", qPrintable(error));
-        return c;
+        if (!CatalogFile::read(file(), &f, &error)) qFatal("%s", qPrintable(error));
+        return f.catalog;
     }
 };

@@ -10,9 +10,6 @@
 #include "SourceView.hpp"
 #include "Theme.hpp"
 
-// In the order of DetailPanel::Tab.
-static constexpr Page* (*kPages[DetailPanel::kTabs])() = {pages::about, pages::instructions, pages::source, pages::preset, pages::manual, pages::setup, pages::raw};
-
 DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     setAccessibleName("Program");
     auto* v = new QVBoxLayout(this);
@@ -52,8 +49,9 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     auto* tabs = new QHBoxLayout;
     tabs->setSpacing(0);
     pages_ = new QStackedWidget;
+    const QList<Page*> all = allPages();
     for (int i = 0; i < kTabs; ++i) {
-        Page* page = tabbed_[i] = kPages[i]();
+        Page* page = tabbed_[i] = all[i];
         pages_->addWidget(page);
         connect(page, &Page::opened, this, &DetailPanel::showButtons);
         connect(page, &Page::editWanted, this, [this](Form::Kind kind) {
@@ -271,7 +269,8 @@ void DetailPanel::showMarks() {
                     : v.launched == 1 ? "Launched once"
                     : v.launched == 2 ? "Launched twice"
                                       : QString("Launched %1 times").arg(v.launched));
-    if (tab_ == Raw) tabbed_[Raw]->openAgain();   // they are in the file
+    tabbed_[Raw]->outdate();   // they are in the file
+    if (tab_ == Raw) tabbed_[Raw]->open();
     if (note_->isModified()) return;   // being typed
     noteOf_ = change(marks::Change::Note);
     note_->setPlaceholderText(program_->single() ? "Note: what is still to do" : "Note for " + v.name);
@@ -307,7 +306,7 @@ void DetailPanel::showButtons() {
     edit_->setVisible(on);
     cancel_->setVisible(form_);
     save_->setVisible(form_);
-    const QString why = program_ ? tabbed_[tab_]->readOnly() : QString();
+    const QString why = on && program_ ? tabbed_[tab_]->readOnly() : QString();
     edit_->setEnabled(why.isEmpty());
     edit_->setToolTip(why);
 }
@@ -316,9 +315,13 @@ void DetailPanel::showButtons() {
 
 void DetailPanel::begin(Form::Kind kind) {
     if (!program_ || form_ || reader_) return;
-    Page* files = tabbed_[kind == Form::Preset ? Preset : Source];
-    files->open();
-    form_ = Form::create(kind, {catalog_, program_, variant_, files->view()->current()});
+    std::optional<SourceFile> source;
+    if (kind == Form::Source || kind == Form::SourceLink || kind == Form::Preset) {
+        Page* files = tabbed_[kind == Form::Preset ? Preset : Source];
+        files->open();
+        source = files->view()->current();
+    }
+    form_ = Form::create(kind, {catalog_, program_, variant_, source});
     pages_->addWidget(form_);
     pages_->setCurrentWidget(form_);
     foot_->hide();
@@ -402,9 +405,7 @@ void DetailPanel::setProblem(const QString& text) {
 
 void DetailPanel::refresh() {
     if (form_) stale_ = true;   // what was typed stays
-    else if (program_) {
-        showVariant();
-    }
+    else if (program_) showVariant();
 }
 
 void DetailPanel::showLaunch() {

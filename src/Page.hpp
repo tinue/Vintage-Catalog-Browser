@@ -25,8 +25,8 @@ public:
     void setPlace(const Place& p);
     // Before it is seen.
     void open();
-    // Something in the catalog has changed, but not what it is about.
-    void openAgain();
+    // Something in the catalog has changed, but not what it is about: the next `open` fills it again.
+    void outdate() { stale_ = true; }
     bool there() const { return there_; }        // whether it has something to show
     virtual QString title() const { return name; }
     virtual QString none() const { return {}; }  // why it can't be chosen in the reader if it has nothing
@@ -52,12 +52,5 @@ private:
     bool there_ = false, stale_ = false, again_ = false;
 };
 
-namespace pages {
-Page* about();
-Page* instructions();   // the focus goes to the text
-Page* source();
-Page* preset();
-Page* manual();
-Page* setup();
-Page* raw();
-}  // namespace pages
+// One of each, in the order of DetailPanel::Tab.
+QList<Page*> allPages();

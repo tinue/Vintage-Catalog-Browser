@@ -1,7 +1,6 @@
 #include "Catalog.hpp"
 
 #include <QDir>
-#include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QSet>
@@ -387,15 +386,6 @@ Catalog catalog(const YamlNode& root) {
 }
 
 }  // namespace
-
-bool Catalog::read(const QString& file, Catalog* out, QString* error) {
-    QFile f(file);
-    if (!f.open(QIODevice::ReadOnly)) {
-        *error = f.errorString();
-        return false;
-    }
-    return parse(f.readAll(), file, out, error);
-}
 
 bool Catalog::parse(const QByteArray& text, const QString& file, Catalog* out, QString* error, YamlNode* root) {
     YamlNode own;

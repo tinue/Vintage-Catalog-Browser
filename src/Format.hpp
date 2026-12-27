@@ -19,6 +19,7 @@ struct HardwareKey {
     const char* key;
     std::variant<int Hardware::*, QString Hardware::*, QStringList Hardware::*> field;
 };
+// The fields of the Setup form are in edits::fields and edits::hardware.
 inline constexpr HardwareKey kHardware[] = {{"machines", &Hardware::machines},   // not in `optional`
     {"ram", &Hardware::ram}, {"slot-1-ram", &Hardware::slot1Ram}, {"slot-2-ram", &Hardware::slot2Ram}, {"slot-1", &Hardware::slot1},
     {"slot-2", &Hardware::slot2}, {"printer", &Hardware::printer}, {"interface", &Hardware::interface}, {"disk-drive", &Hardware::diskDrive},

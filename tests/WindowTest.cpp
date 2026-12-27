@@ -611,6 +611,11 @@ private slots:
         QTest::keyClick(w->findChild<Stars*>(), Qt::Key_4);
         QVERIFY(onDisk().contains("    rating: 4\n"));
         QVERIFY(shown->toPlainText().contains("    rating: 4\n"));
+        // Also one that is made on another tab
+        button("About")->click();
+        QTest::keyClick(w->findChild<Stars*>(), Qt::Key_5);
+        button("Raw YAML")->click();
+        QVERIFY(shown->toPlainText().contains("    rating: 5\n"));
         w->select("byhand");
         w->detail()->setTab(DetailPanel::Raw);
         QVERIFY(shown->toPlainText().startsWith("  - id: byhand"));

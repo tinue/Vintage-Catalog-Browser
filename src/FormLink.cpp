@@ -1,11 +1,8 @@
 #include "FormParts.hpp"
 
-#include <QLineEdit>
 #include <QRegularExpression>
 
 #include "Format.hpp"
-#include "Paths.hpp"
-#include "Text.hpp"
 #include "TextFile.hpp"
 
 using namespace forms;
@@ -120,7 +117,7 @@ protected:
         if (removed_) return true;
         const QString why = source_ && !kindOf()                       ? "Choose a .bas, .asm or .bin file."
                             : !source_ && !path().endsWith(".md")      ? "Choose a Markdown file, .md"
-                                                                       : wrongFile(path(), before_);
+                                                                       : wrongFile(path(), {before_});
         setWrong(path_, !why.isEmpty());
         bool ok = tell(wrong_, why);
         if (source_ && kindOf() == Step::MachineCode) {

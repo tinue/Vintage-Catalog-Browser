@@ -119,8 +119,7 @@ struct Catalog {
     QList<Category> categories;
     QList<Program> programs;
 
-    // Reads the file; on failure false, with a reason that names the line.
-    static bool read(const QString& file, Catalog* out, QString* error);
+    // The text of `file`; on failure false, with a reason that names the line.
     // `root`: gets the text as YAML too; Null if it is none.
     static bool parse(const QByteArray& text, const QString& file, Catalog* out, QString* error, calcu::formats::YamlNode* root = nullptr);
 

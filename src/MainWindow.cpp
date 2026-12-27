@@ -20,7 +20,6 @@
 #include <QTimer>
 
 #include "DetailPanel.hpp"
-#include "Edits.hpp"
 #include "Emulator.hpp"
 #include "FilterPanel.hpp"
 #include "Paths.hpp"
@@ -419,7 +418,7 @@ void MainWindow::save() {
     }
     CatalogFile result;
     QString error;
-    if (!r.changes.isEmpty() && !open_.save([&](const Catalog&) { return std::optional(r.changes); }, &result, &error)) {
+    if (!r.changes.isEmpty() && !open_.save(r.changes, &result, &error)) {
         undo();
         return detail_->setRefused("Changes", error);
     }

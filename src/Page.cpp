@@ -32,10 +32,7 @@ void Page::setPlace(const Place& p) {
 }
 
 void Page::open() {
-    if (stale_) openAgain();
-}
-
-void Page::openAgain() {
+    if (!stale_) return;
     stale_ = false;
     fill(again_);
     again_ = true;
@@ -448,10 +445,6 @@ private:
 
 }  // namespace
 
-Page* pages::about() { return new AboutPage; }
-Page* pages::instructions() { return new InstructionsPage; }
-Page* pages::source() { return new SourcePage; }
-Page* pages::preset() { return new PresetPage; }
-Page* pages::manual() { return new ManualPage; }
-Page* pages::setup() { return new SetupPage; }
-Page* pages::raw() { return new RawPage; }
+QList<Page*> allPages() {
+    return {new AboutPage, new InstructionsPage, new SourcePage, new PresetPage, new ManualPage, new SetupPage, new RawPage};
+}

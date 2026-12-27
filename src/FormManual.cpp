@@ -1,12 +1,9 @@
 #include "FormParts.hpp"
 
 #include <QComboBox>
-#include <QLineEdit>
 
 #include "Format.hpp"
-#include "Paths.hpp"
 #include "Text.hpp"
-#include "TextFile.hpp"
 
 using namespace forms;
 
@@ -80,7 +77,7 @@ protected:
             const QString path = p.path.trimmed();
             const bool web = path.contains("://"), title = !p.title.trimmed().isEmpty();
             const QString language = wrongLanguages(p.language);
-            QString why = (web ? format::isUrl(path) : format::isPaper(path)) ? (web ? QString() : wrongFile(path, named_.contains(path) ? path : QString()))
+            QString why = (web ? format::isUrl(path) : format::isPaper(path)) ? (web ? QString() : wrongFile(path, named_))
                                                                             : "A .pdf, .md, .txt, .png or .jpg file, or a web address.";
             setWrong(cards_[i].title, !title);
             setWrong(cards_[i].language, !language.isEmpty());

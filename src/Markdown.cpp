@@ -1,7 +1,6 @@
 #include "Markdown.hpp"
 
 #include <QDir>
-#include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
 #include <QRegularExpression>
@@ -14,6 +13,7 @@
 #include <QUrl>
 
 #include "Paths.hpp"
+#include "TextFile.hpp"
 #include "Theme.hpp"
 
 namespace markdown {
@@ -218,12 +218,12 @@ bool show(const QStringList& files, QTextDocument* out, QString* missing) {
     out->clear();
     out->setDefaultFont(theme::body(14));
     for (const QString& file : files) {
-        QFile f(file);
-        if (!f.open(QIODevice::ReadOnly)) {
+        const auto data = files::read(file);
+        if (!data) {
             *missing = paths::name(file);
             return false;
         }
-        const QString text = QString::fromUtf8(f.readAll()), folder = QFileInfo(file).path();
+        const QString text = QString::fromUtf8(*data), folder = QFileInfo(file).path();
         if (files.size() == 1) {
             show(text, folder, out);
             break;

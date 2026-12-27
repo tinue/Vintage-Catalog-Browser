@@ -12,7 +12,6 @@ class QComboBox;
 class QLineEdit;
 class QStackedWidget;
 class QGridLayout;
-class SourceView;
 
 class DetailPanel : public Panel {
     Q_OBJECT

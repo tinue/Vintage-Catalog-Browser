@@ -4,10 +4,11 @@
 #include <QSaveFile>
 #include <QStringDecoder>
 
-std::optional<QByteArray> files::read(const QString& file) {
+std::optional<QByteArray> files::read(const QString& file, QString* error) {
     QFile f(file);
-    if (!f.open(QIODevice::ReadOnly)) return {};
-    return f.readAll();
+    if (f.open(QIODevice::ReadOnly)) return f.readAll();
+    if (error) *error = f.errorString();
+    return {};
 }
 
 bool files::write(const QString& file, const QByteArray& data, QString* error) {

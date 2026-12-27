@@ -19,7 +19,7 @@ public:
         const Catalog* catalog;
         const Program* program;
         int variant;
-        std::optional<SourceFile> source;   // the one that is shown
+        std::optional<SourceFile> source;   // the one that is shown, for the forms that edit or link it
         const Variant& edition() const { return program->variants[variant]; }
     };
     struct NewFile {
@@ -63,8 +63,8 @@ protected:
     edits::Change change(const QString& variant, const char* key, const edits::Value& value) const { return {program().id, variant, {key}, value}; }
     // The path of the program that is loaded, without its suffix: what a new file is named after.
     QString besideProgram() const;
-    // What is wrong with the path of a file; one that was there before may be missing.
-    QString wrongFile(const QString& typed, const QString& before) const;
+    // What is wrong with the path of a file; those that the catalog already names may be missing.
+    QString wrongFile(const QString& typed, const QStringList& named) const;
     // The Mac's own dialog. The path as the catalog names it, or empty.
     QString choose(const QString& now, const QString& what);
 

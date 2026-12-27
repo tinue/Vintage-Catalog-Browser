@@ -1,16 +1,11 @@
 #include "CatalogFile.hpp"
 
-#include <QFile>
-
 #include "TextFile.hpp"
 
 bool CatalogFile::read(const QString& file, CatalogFile* out, QString* error) {
-    QFile f(file);
-    if (!f.open(QIODevice::ReadOnly)) {
-        *error = f.errorString();
-        return false;
-    }
-    out->text = f.readAll();
+    const auto data = files::read(file, error);
+    if (!data) return false;
+    out->text = *data;
     return Catalog::parse(out->text, file, &out->catalog, error);
 }
 
@@ -29,4 +24,8 @@ bool CatalogFile::save(const edits::Changes& changes, CatalogFile* result, QStri
     if (result->text == *now || files::write(catalog.file, result->text)) return true;
     *error = "The catalog file can't be written.";
     return false;
+}
+
+bool CatalogFile::save(const QList<edits::Change>& changes, CatalogFile* result, QString* error) const {
+    return save([&](const Catalog&) { return std::optional(changes); }, result, error);
 }

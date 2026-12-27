@@ -7,8 +7,9 @@
 #include <optional>
 
 namespace files {
-std::optional<QByteArray> read(const QString& file);   // nothing: it can't be read
-// The whole file or nothing of it. On failure false, with the system's reason.
+// Both give the system's reason if they fail.
+std::optional<QByteArray> read(const QString& file, QString* error = nullptr);
+// The whole file or nothing of it.
 bool write(const QString& file, const QByteArray& data, QString* error = nullptr);
 }  // namespace files
 

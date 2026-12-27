@@ -3,10 +3,8 @@
 #include <QComboBox>
 #include <QDir>
 #include <QFileInfo>
-#include <QLineEdit>
 
 #include "Paths.hpp"
-#include "Text.hpp"
 #include "TextFile.hpp"
 
 using namespace forms;
@@ -51,7 +49,6 @@ public:
         text_->setPlainText(file_.text);
         text_->setTabStopDistance(8 * QFontMetricsF(text_->font()).horizontalAdvance(' '));
         if (!source) text_->setPlaceholderText("# " + program().name + "\n\nWhat to do once the program runs: goal, keys, screens.");
-        shown_ = typed(text_);
         connect(text_, &QPlainTextEdit::textChanged, this, [this] { edited(); });
         rows->addWidget(text_, 1);
         wrong_ = wrongLabel();
@@ -61,8 +58,8 @@ public:
     void takeFocus() override { text_->setFocus(); }
     Result result() const override {
         Result r;
+        if (!fresh_ && !dirty()) return r;
         const QString s = typed(text_);
-        if (!fresh_ && s == shown_) return r;
         r.fresh = fresh_;
         r.was = file_.bytes;
         r.data = file_.with(fresh_ && !s.endsWith('\n') ? s + '\n' : s);
@@ -103,7 +100,7 @@ private:
     }
 
     bool fresh_;
-    QString path_, shown_;
+    QString path_;
     TextFile file_;
     QLineEdit* name_ = nullptr;
     QComboBox* scope_ = nullptr;

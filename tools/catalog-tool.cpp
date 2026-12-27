@@ -9,7 +9,7 @@
 #include <QJsonObject>
 #include <cstdio>
 
-#include "Catalog.hpp"
+#include "CatalogFile.hpp"
 #include "Format.hpp"
 #include "Preset.hpp"
 #include "TextFile.hpp"
@@ -90,12 +90,13 @@ int main(int argc, char** argv) {
         fputs("usage: catalog-tool json <catalog> | presets <catalog> <folder>\n", stderr);
         return 2;
     }
-    Catalog c;
+    CatalogFile f;
     QString error;
-    if (!Catalog::read(a[1], &c, &error)) {
+    if (!CatalogFile::read(a[1], &f, &error)) {
         fprintf(stderr, "%s: %s\n", qPrintable(a[1]), qPrintable(error));
         return 1;
     }
+    const Catalog& c = f.catalog;
     if (a[0] == "json") {
         fputs(QJsonDocument(json(c)).toJson().constData(), stdout);
         return 0;

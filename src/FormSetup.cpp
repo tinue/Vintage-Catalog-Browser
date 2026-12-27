@@ -3,15 +3,11 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QGridLayout>
-#include <QLineEdit>
 #include <QResizeEvent>
 #include <QTimer>
 
 #include "Format.hpp"
-#include "Paths.hpp"
 #include "Preset.hpp"
-#include "Text.hpp"
-#include "TextFile.hpp"
 
 using namespace forms;
 
@@ -61,7 +57,6 @@ public:
         machines_ = v.needs.machines;
         presets_ = v.presets;
         named_ += v.presets;
-        testedBefore_ = v.tested;
         auto* rows = column(nullptr, 14);
 
         auto* machines = column(nullptr, 5);
@@ -138,10 +133,10 @@ public:
         auto* tested = column(nullptr, 5);
         tested->addWidget(fieldName("Started with these steps on"));
         auto* where = row(18);
-        for (const auto& [value, name] : std::initializer_list<QPair<const char*, const char*>>{{"emulator", "the emulator"}, {"hardware", "hardware"}}) {
-            auto* b = new QCheckBox(name);
+        for (const char* value : format::kTested) {
+            auto* b = new QCheckBox(qstrcmp(value, "emulator") == 0 ? "the emulator" : value);
             b->setProperty("value", value);
-            b->setChecked(testedBefore_.contains(QLatin1String(value)));
+            b->setChecked(edition().tested.contains(QLatin1String(value)));
             where->addWidget(b);
             tested_ += b;
             connect(b, &QCheckBox::clicked, this, [this] { edited(); });
@@ -201,7 +196,7 @@ protected:
         }
         QString why;
         for (qsizetype i = 0; i < presets_.size(); ++i) {
-            const QString s = presets_[i].trimmed(), one = s.isEmpty() ? QString() : wrongFile(s, named_.contains(s) ? s : QString());
+            const QString s = presets_[i].trimmed(), one = s.isEmpty() ? QString() : wrongFile(s, named_);
             setWrong(presetLines_[i], !one.isEmpty());
             if (why.isEmpty()) why = one;
         }
@@ -248,10 +243,10 @@ private:
         const bool now = launched() != whatWasTested_;
         if (now != stepsChanged_) {
             stepsChanged_ = now;
-            for (QCheckBox* b : tested_) b->setChecked(!now && testedBefore_.contains(b->property("value").toString()));
+            for (QCheckBox* b : tested_) b->setChecked(!now && edition().tested.contains(b->property("value").toString()));
         }
         edited();
-        cleared_->setVisible(stepsChanged_ && !testedBefore_.isEmpty() && tested().isEmpty());
+        cleared_->setVisible(stepsChanged_ && !edition().tested.isEmpty() && tested().isEmpty());
     }
     QString wrong(const Draft& d) const {
         const QString s = d.text.trimmed();
@@ -259,7 +254,7 @@ private:
         if (d.kind == Step::Note) return {};
         if (d.kind == Step::Type) return edits::writable(s) ? "" : "The catalog can't hold a line with both kinds of quotes that starts like this.";
         if (d.kind == Step::Assembly && !s.endsWith(".asm")) return "An assembly source ends in .asm";
-        if (const QString why = wrongFile(s, named_.contains(s) ? s : QString()); !why.isEmpty()) return why;
+        if (const QString why = wrongFile(s, named_); !why.isEmpty()) return why;
         if (d.kind == Step::MachineCode && !edits::address(d.address)) return "Code needs a load address, for example 0x4100.";
         if (d.kind == Step::MachineCode && !d.start.trimmed().isEmpty() && !edits::address(d.start)) return "The start address is not a hex number.";
         if (d.kind == Step::Assembly && !edits::defines(d.defines)) return "Constants look like NAME=1, OTHER=0x20";
@@ -325,7 +320,7 @@ private:
             for (int k = Step::Basic; k <= Step::Note; ++k) kind->addItem(stepName(Step::Kind(k)));
             kind->setCurrentIndex(d.kind);
             if (!narrow_) kind->setFixedWidth(132);
-            const bool file = d.kind != Step::Type && d.kind != Step::Note;
+            const bool file = d.step().isFile();
             Line l;
             l.text = lineEdit("Step " + number, d.text, d.kind != Step::Note);
             l.text->setPlaceholderText(d.kind == Step::Type ? "RUN" : d.kind == Step::Note ? "Insert a formatted floppy disk" : "Path of the file");
@@ -347,8 +342,7 @@ private:
             }
             if (d.kind == Step::Type) {
                 auto* mode = choice("Mode", 3);
-                mode->addItem("RUN", "run");
-                mode->addItem("PRO", "pro");
+                for (const char* m : format::kModes) mode->addItem(QString(m).toUpper(), m);
                 mode->setCurrentIndex(mode->findData(d.mode));
                 what->addWidget(mode);
                 connect(mode, &QComboBox::activated, this, [this, i, mode] {
@@ -481,7 +475,7 @@ private:
         }
     }
 
-    QStringList machines_, presets_, testedBefore_, whatWasTested_;
+    QStringList machines_, presets_, whatWasTested_;
     QStringList named_;   // the files the catalog has now
     QList<Draft> steps_;
     bool narrow_ = false, stepsChanged_ = false;

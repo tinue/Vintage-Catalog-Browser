@@ -16,4 +16,5 @@ struct CatalogFile {
     bool touched(const QList<edits::Change>& changes) const;
     // Makes the changes in the file as it is now on disk; `result` is what it says then.
     bool save(const edits::Changes& changes, CatalogFile* result, QString* error) const;
+    bool save(const QList<edits::Change>& changes, CatalogFile* result, QString* error) const;
 };

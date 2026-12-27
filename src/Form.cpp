@@ -52,9 +52,9 @@ QString Form::besideProgram() const {
     return program().id;
 }
 
-QString Form::wrongFile(const QString& typed, const QString& before) const {
+QString Form::wrongFile(const QString& typed, const QStringList& named) const {
     if (typed.isEmpty()) return "Choose a file.";
-    if (typed == before) return {};
+    if (named.contains(typed)) return {};
     if (typed.contains('\\')) return "A path has / between its parts.";
     if (!edits::writable(typed)) return "The catalog can't hold this name.";
     return QFileInfo(place_.catalog->path(typed)).isFile() ? "" : "There is no such file.";

@@ -27,7 +27,4 @@ bool apply(Catalog& catalog, const Change& change);
 // The same as a change of the file, for the catalog as it says it then.
 edits::Changes changes(const Change& change);
 
-// Makes the change in the text of a catalog. On failure false, with the reason.
-bool edit(const QByteArray& text, const QString& file, const Change& change, QByteArray* out, Catalog* result, QString* error);
-
 }  // namespace marks

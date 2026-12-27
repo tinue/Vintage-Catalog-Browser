@@ -176,7 +176,7 @@ private slots:
             QByteArray out;
             Catalog result;
             QString error;
-            if (!marks::edit(t, fx.file(), x, &out, &result, &error)) qFatal("%s", qPrintable(error));
+            if (!edits::edit(t, fx.file(), marks::changes(x), &out, &result, &error)) qFatal("%s", qPrintable(error));
             t = out;
         };
         const auto state = [](const QString& p, const QString& v, Work::Part part, Work::State s) {
@@ -216,14 +216,14 @@ private slots:
             t.replace("    tested: [emulator]\n", keys);
             Catalog result;
             QString error;
-            return marks::edit(t, fx.file(), x, &out, &result, &error) ? out : error.toUtf8();
+            return edits::edit(t, fx.file(), marks::changes(x), &out, &result, &error) ? out : error.toUtf8();
         };
         QVERIFY(with("    work: { launch: ok, note: 'a: b' }   # mine\n", fixed).contains("    work:   # mine\n      launch: ok\n      program: fixed\n      note: 'a: b'\n"));
         QVERIFY(with("    work:\n      # first\n      program: todo   # soon\n", fixed).contains("    work:\n      # first\n      program: fixed   # soon\n"));
         QByteArray crlf = Fixture::text().replace("\n", "\r\n"), out;
         Catalog result;
         QString error;
-        QVERIFY(marks::edit(crlf, fx.file(), fixed, &out, &result, &error));
+        QVERIFY(edits::edit(crlf, fx.file(), marks::changes(fixed), &out, &result, &error));
         QVERIFY(out.contains("    work:\r\n      program: fixed\r\n"));
         QCOMPARE(out.count('\n'), out.count("\r\n"));
         Change gone = fixed;
@@ -247,7 +247,7 @@ private slots:
         Catalog result;
         QString error;
         const marks::Change x{marks::Change::Note, "snake", {}, 0, {}, {}, kept};
-        QVERIFY2(marks::edit(Fixture::text(), fx.file(), x, &out, &result, &error), qPrintable(error));
+        QVERIFY2(edits::edit(Fixture::text(), fx.file(), marks::changes(x), &out, &result, &error), qPrintable(error));
         QCOMPARE(result.find("snake")->variants[0].work.note, kept);
     }
     void editsKeys() {
@@ -332,6 +332,15 @@ private slots:
         h.other = "a switch";
         QCOMPARE(edits::fields(h), QStringList({"80", "CE-163F, 32 KB", "", "CE-150, CE-1600P", "", "", "a switch"}));
         QCOMPARE(edits::hardware(edits::fields(h)), h);
+        // Setup keeps every key: one that it doesn't know would be lost with Save
+        const auto fill = [](const char* key, auto& value) {
+            if (qstrcmp(key, "machines") == 0) return;   // chosen, not typed
+            if constexpr (std::is_same_v<decltype(value), int&>) value = 32;
+            else value = {QString(key)};
+        };
+        Hardware all;
+        format::each(all, fill);
+        QCOMPARE(edits::hardware(edits::fields(all)), all);
         QVERIFY(edits::isMemory(" 48 kb") && !edits::isMemory("much") && !edits::isMemory("0"));
         QCOMPARE(edits::address("&c0c5"), 0xC0C5);
         QVERIFY(!edits::address("RUN"));
@@ -648,7 +657,7 @@ private slots:
         own.write("test.catalog.yaml", Fixture::text().replace("tagline: Eat and grow", "tagline: Theirs"));
         QVERIFY(!f.touched(name));
         QVERIFY(f.touched(tagline));
-        QVERIFY2(f.save([&](const Catalog&) { return std::optional(name); }, &now, &error), qPrintable(error));
+        QVERIFY2(f.save(name, &now, &error), qPrintable(error));
         QCOMPARE(now.text, own.read("test.catalog.yaml"));
         QCOMPARE(now.catalog, own.catalog());
         QCOMPARE(now.catalog.find("snake")->name, "Boa");

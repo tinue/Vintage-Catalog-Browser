@@ -7,7 +7,6 @@
 #include <QFileInfo>
 #include <QGridLayout>
 #include <QKeyEvent>
-#include <QLineEdit>
 #include <QMimeData>
 #include <QScrollArea>
 #include <QTimer>
@@ -16,7 +15,6 @@
 #include "Format.hpp"
 #include "Paths.hpp"
 #include "Text.hpp"
-#include "TextFile.hpp"
 
 using namespace forms;
 
