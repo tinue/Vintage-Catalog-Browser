@@ -3,6 +3,7 @@
 #include <QClipboard>
 #include <QComboBox>
 #include <QLabel>
+#include <QMimeData>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSettings>
@@ -95,7 +96,7 @@ private slots:
     void showsAProgram() {
         w->select("byhand");
         QVERIFY(says("Known problem:"));
-        QVERIFY(says("Insert the disk"));
+        QTRY_VERIFY(says("Insert the disk"));
         QVERIFY(button("Launch")->isEnabled());
         QVERIFY(!button("Instructions")->isEnabled());
         w->select("disk");
@@ -168,14 +169,47 @@ private slots:
         QVERIFY2(w->open(fx->at("steps.catalog.yaml"), &error), qPrintable(error));
         w->select("byhand");
         QCoreApplication::processEvents();
-        auto* notes = w->findChild<QLabel*>("notes");
-        QVERIFY(notes->isVisible());
-        const QPoint at(40, notes->height() * 5 / 8);   // the third of four lines
-        QTest::mouseDClick(notes, Qt::LeftButton, {}, at);
-        QTest::mouseClick(notes, Qt::LeftButton, {}, at);
-        QCOMPARE(notes->selectedText().trimmed(), "OPEN 1");
-        QTest::keySequence(notes, QKeySequence::Copy);
-        QCOMPARE(QGuiApplication::clipboard()->text().trimmed(), "OPEN 1");
+        QLabel* step = nullptr;
+        for (auto* l : w->findChildren<QLabel*>("step"))
+            if (l->isVisible() && l->text() == "OPEN 1") step = l;
+        QVERIFY(step);
+        const auto copy = [](QWidget* at) {
+            QGuiApplication::clipboard()->clear();
+            QTest::keySequence(at, QKeySequence::Copy);
+            return QGuiApplication::clipboard()->text();   // exactly: a line end would be typed as ENTER
+        };
+        const QPoint at(8, step->height() / 2);
+        QTest::mouseDClick(step, Qt::LeftButton, {}, at);
+        QCOMPARE(copy(step), "OPEN");
+        QTest::mouseClick(step, Qt::LeftButton, {}, at);
+        QCOMPARE(copy(step), "OPEN 1");
+    }
+    void copiesFromInstructionsAndListing() {
+        fx->write("snake.md", "# Snake\n\nText.\n\n- `LIST 10`\n- other\n\nPress `F1`\n\n```\nCODE 1\nCODE 2\n```\n");
+        w->select("snake");
+        button("Instructions")->click();
+        auto* text = w->findChild<QTextBrowser*>();
+        const auto copy = [&](const QString& what) {
+            QTextCursor c = text->document()->find(what);
+            // As a triple click does it, with the line end
+            c.movePosition(QTextCursor::StartOfBlock);
+            c.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+            c.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor);
+            text->setTextCursor(c);
+            text->copy();
+            return QGuiApplication::clipboard()->text();
+        };
+        QCOMPARE(copy("LIST 10"), "LIST 10");
+        QCOMPARE(copy("CODE 1"), "CODE 1");
+        QCOMPARE(copy("Press"), "Press  F1 ");
+        QCOMPARE(QGuiApplication::clipboard()->mimeData()->formats(), QStringList({"text/plain"}));
+        button("Source")->click();
+        ListingEdit* l = w->detail()->source()->listing();
+        QTextCursor c(l->document()->findBlockByNumber(1));
+        c.select(QTextCursor::BlockUnderCursor);
+        l->setTextCursor(c);
+        l->copy();
+        QCOMPARE(QGuiApplication::clipboard()->text(), "GOTO 40");
     }
     void theReaderHasRoomForTheButton() {
         w->select("disk");   // with editions

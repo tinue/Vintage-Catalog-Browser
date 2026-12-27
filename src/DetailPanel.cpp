@@ -7,8 +7,10 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStackedWidget>
+#include <QMimeData>
 #include <QTextBrowser>
 #include <QTextDocument>
+#include <QTextDocumentFragment>
 #include <QTextFrame>
 #include <QUrl>
 
@@ -20,6 +22,20 @@
 #include "Theme.hpp"
 
 static constexpr int kTextWidth = 560;
+
+namespace {
+
+class Instructions : public QTextBrowser {
+protected:
+    // Qt's own puts a line end before the text of a list, and offers it as HTML too.
+    QMimeData* createMimeDataFromSelection() const override {
+        auto* m = new QMimeData;
+        m->setText(text::copied(textCursor().selection().toPlainText()));
+        return m;
+    }
+};
+
+}  // namespace
 
 DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     setAccessibleName("Program");
@@ -67,7 +83,7 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     aboutRows_->setContentsMargins(0, 12, 10, 12);
     aboutRows_->setSpacing(12);
     about_->setWidget(inside);
-    text_ = new QTextBrowser;
+    text_ = new class Instructions;
     text_->setObjectName("text");
     text_->setAccessibleName("Instructions");
     text_->setOpenExternalLinks(true);
@@ -87,7 +103,12 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     line_->setAccessibleName("How it is loaded");
     line_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     v->addWidget(line_);
-    notes_ = label("notes", theme::body(13));
+    notes_ = new QWidget;
+    noteRows_ = new QGridLayout(notes_);
+    noteRows_->setContentsMargins(0, 0, 0, 0);
+    noteRows_->setHorizontalSpacing(6);
+    noteRows_->setVerticalSpacing(1);
+    noteRows_->setColumnStretch(1, 1);
     v->addSpacing(8);
     v->addWidget(notes_);
     v->addSpacing(8);
@@ -118,7 +139,7 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     v->addSpacing(8);
     v->addWidget(hint_);
 
-    for (QLabel* l : {name_, tagline_, warning_, notes_, hint_}) l->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    for (QLabel* l : {name_, tagline_, warning_, hint_}) l->setTextInteractionFlags(Qt::TextSelectableByMouse);
     connect(back_, &QPushButton::clicked, this, &DetailPanel::back);
     connect(go_, &QPushButton::clicked, this, &DetailPanel::launched);
     connect(edition_, &QComboBox::activated, this, [this] {
@@ -233,17 +254,18 @@ void DetailPanel::showLaunch() {
     const QString arrow = QString::fromUtf8(" \u2192 ");
     line_->setTextFormat(Qt::PlainText);
     line_->setText((QStringList{QStringList(QStringList{machine()} + v.needs.phrases()).join(", ")} + launch_.loaded).join(arrow));
-    QStringList notes;
-    for (const Launch::ByHand& h : launch_.byHand) {
-        const QString text = h.text.toHtmlEscaped();
-        notes += h.typed ? QString("<span style=\"font-family:'%1'\">%2</span>").arg(theme::mono(13).family(), text) : text;
+    clearLayout(noteRows_);
+    // Each step is a text of its own, so that a triple click takes just that.
+    const auto& steps = launch_.byHand;
+    if (!steps.isEmpty()) noteRows_->addWidget(label("", theme::body(13, QFont::Bold), "You do:"), 0, 0, 1, 2);
+    for (int i = 0; i < steps.size(); ++i) {
+        QLabel* text = label("step", steps[i].typed ? theme::mono(13) : theme::body(13), steps[i].text);
+        text->setTextFormat(Qt::PlainText);
+        text->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        noteRows_->addWidget(label("", text->font(), QString("%1.").arg(i + 1)), i + 1, 0, Qt::AlignTop | Qt::AlignRight);
+        noteRows_->addWidget(text, i + 1, 1);
     }
-    notes_->setTextFormat(Qt::RichText);
-    // A line for each step: a triple click takes one, without its number.
-    notes_->setText(notes.size() == 1 ? "<b>You do:</b> " + notes[0]
-                                      : "<p style=\"margin:0\"><b>You do:</b></p><ol style=\"margin:0; -qt-list-indent:0\"><li style=\"margin-left:20px\">" +
-                                            notes.join("</li><li style=\"margin-left:20px\">") + "</li></ol>");
-    notes_->setVisible(!notes.isEmpty());
+    notes_->setVisible(!steps.isEmpty());
     go_->setText(reader_ && running_ ? "Start again" : "Launch");
     go_->setEnabled(installed_ && launch_.possible());
     const bool left = std::any_of(launch_.byHand.begin(), launch_.byHand.end(), [](const Launch::ByHand& h) { return h.typed; });

@@ -10,6 +10,7 @@ class ManualView;
 class QComboBox;
 class QScrollArea;
 class QStackedWidget;
+class QGridLayout;
 class QTextBrowser;
 class QVBoxLayout;
 class SourceView;
@@ -54,7 +55,9 @@ private:
     Launch launch_;
     QString problem_;
 
-    QLabel *name_, *tagline_, *warning_, *line_, *notes_, *hint_;
+    QLabel *name_, *tagline_, *warning_, *line_, *hint_;
+    QWidget* notes_;
+    QGridLayout* noteRows_;
     QPushButton *back_, *go_, *tabs_[4];
     QStackedWidget* pages_;
     QScrollArea* about_;

@@ -5,6 +5,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QSignalBlocker>
@@ -112,6 +113,12 @@ bool ListingEdit::goTo(const QString& number) {
             return true;
         }
     return false;
+}
+
+QMimeData* ListingEdit::createMimeDataFromSelection() const {
+    auto* m = new QMimeData;
+    m->setText(text::copied(textCursor().selectedText()));
+    return m;
 }
 
 void ListingEdit::mark() {
