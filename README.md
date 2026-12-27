@@ -52,6 +52,7 @@ go elsewhere with changes, the window asks first.
   gaps and the colours that Calc-U-1600 uses for the machine. Any other picture is shown as it is. The sizes: 156 x 32
   (PC-1600), 156 x 7 (PC-1500), 120 x 7 (PC-1403, 1460), 80 x 7 (PC-1401, 1402, 1421), 150 x 32 (PC-1350, 1360) and
   120 x 14 (PC-1261, 1475). Copy Screen works for the PC-1500 and PC-1600 only.
+- **Raw YAML** shows the lines of the entry in the catalog file, with their numbers there. It is only to read.
 - **Change link…**, on Instructions and Source, names another file. Files are never moved or deleted.
 - When you change the steps, the machines, the needs or the list of presets in Setup, *Started with these steps* is cleared. Tick it again after
   a test. Another file for Launch clears it too.

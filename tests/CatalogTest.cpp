@@ -436,13 +436,26 @@ private slots:
         QVERIFY(!preset::header("code").there);
     }
     void readsAPreset() {
-        const Listing l = Listing::preset("# One\nname: \"a # b\"  # c\n- type: PRINT #1\n- a#b it's\n");
+        const Listing l = Listing::yaml("# One\nname: \"a # b\"  # c\n- type: PRINT #1\n- a#b it's\n");
         QCOMPARE(l.lines.size(), 4);
         QCOMPARE(l.lines[1].number, "2");
         QCOMPARE(l.lines[0].parts.size(), 1);
         QCOMPARE(l.lines[1].parts[0].start, 15);
         QCOMPARE(l.lines[2].parts[0].start, 14);   // YAML takes this for a remark too
         QVERIFY(l.lines[3].parts.isEmpty());
+    }
+    void cutsOutAnEntry() {
+        const QByteArray t = Fixture::text();
+        int line = 0;
+        const QByteArray disk = edits::entryText(t, "disk", &line);
+        QCOMPARE(line, 1 + t.left(t.indexOf("  - id: disk\n")).count('\n'));
+        QVERIFY(disk.startsWith("  - id: disk\n") && disk.endsWith("            start: 0xC110\n"));   // with its editions
+        QVERIFY(t.contains(disk));
+        QCOMPARE(edits::entryText(t, "snake", &line) + disk + edits::entryText(t, "byhand", &line), t.mid(t.indexOf("  - id: snake")));
+        QVERIFY(edits::entryText(t, "none", &line).isEmpty());
+        // Its own remarks and empty lines are part of it; what stands before the next one is not
+        const QByteArray more = QByteArray(t).replace("    tagline: Files\n", "    # mine\n\n    tagline: Files\n").replace("  - id: byhand", "\n  # next\n  - id: byhand");
+        QCOMPARE(edits::entryText(more, "disk", &line), QByteArray(disk).replace("    tagline: Files\n", "    # mine\n\n    tagline: Files\n"));
     }
     void typesOfPrograms() {
         const auto only = [](const QByteArray& load) {

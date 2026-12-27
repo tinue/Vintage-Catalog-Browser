@@ -40,6 +40,8 @@ bool save(const QString& file, const QList<Change>& changes, Catalog* result, QS
 // Whether the keys that `changes` replaces are the same in both texts of the catalog.
 bool untouched(const QByteArray& before, const QByteArray& now, const QList<Change>& changes);
 bool write(const QString& file, const QByteArray& data);
+// The lines of a program as they stand in the text of the catalog, and the number of the first one. Empty: it is not there.
+QByteArray entryText(const QByteArray& text, const QString& program, int* firstLine);
 
 // ── What the forms show, and back ─────────────────────────────────────────
 

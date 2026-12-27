@@ -131,7 +131,7 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
 
     auto* tabs = new QHBoxLayout;
     tabs->setSpacing(0);
-    const char* const titles[] = {"About", "Instructions", "Source", "Preset", "Manual", "Setup"};
+    const char* const titles[] = {"About", "Instructions", "Source", "Preset", "Manual", "Setup", "Raw YAML"};
     for (int i = 0; i < kTabs; ++i) {
         tabs_[i] = button(titles[i], "tab");
         tabs_[i]->setAutoExclusive(true);
@@ -190,7 +190,8 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     presetRows->addWidget(preset_, 1);
     presetRows->addWidget(noPreset_, 1);
     connect(preset_, &SourceView::opened, this, &DetailPanel::showButtons);
-    for (QWidget* w : std::initializer_list<QWidget*>{about_, help, source_, presets, manual, setup_}) pages_->addWidget(w);
+    raw_ = new SourceView;
+    for (QWidget* w : std::initializer_list<QWidget*>{about_, help, source_, presets, manual, setup_, raw_}) pages_->addWidget(w);
     connect(relink, &QPushButton::clicked, this, [this] { emit editWanted(Form::InstructionsLink); });
     connect(source_, &SourceView::linkWanted, this, [this] { emit editWanted(Form::SourceLink); });
     connect(source_, &SourceView::opened, this, &DetailPanel::showButtons);
@@ -433,6 +434,7 @@ void DetailPanel::showMarks() {
                     : v.launched == 1 ? "Launched once"
                     : v.launched == 2 ? "Launched twice"
                                       : QString("Launched %1 times").arg(v.launched));
+    if (tab_ == Raw) fillRaw();
     if (note_->isModified()) return;   // being typed
     noteOf_ = change(marks::Change::Note);
     note_->setPlaceholderText(program_->single() ? "Note: what is still to do" : "Note for " + v.name);
@@ -454,11 +456,12 @@ void DetailPanel::setUnsaved(const QString& what, const QString& why) {
 }
 
 void DetailPanel::setTab(Tab t) {
-    if (reader_ && (t == About || t == Preset || t == Setup)) t = Instructions;
+    if (reader_ && (t == About || t == Preset || t == Setup || t == Raw)) t = Instructions;
     if (!tabs_[t]->isEnabled()) t = t == Instructions && tabs_[Manual]->isEnabled() ? Manual : reader_ && tabs_[Instructions]->isEnabled() ? Instructions : reader_ ? Manual : About;
     tab_ = t;
     tabs_[t]->setChecked(true);
     pages_->setCurrentIndex(t);
+    if (t == Raw) fillRaw();
     showButtons();
 }
 
@@ -469,6 +472,7 @@ void DetailPanel::showButtons() {
     save_->setVisible(form_);
     QString why;
     if (tab_ == Source) why = source_->readOnly();
+    else if (tab_ == Raw) why = "Only to read. The other tabs edit it";
     else if (tab_ == Preset) why = variant_ >= 0 && program_ && variant().presets.isEmpty() ? "There is no preset file. Setup adds one" : preset_->readOnly();
     else if (tab_ == Instructions && program_ && !instructionsFile().isEmpty()) {
         const TextFile f = TextFile::read(catalog_->path(instructionsFile()));
@@ -544,7 +548,7 @@ void DetailPanel::setReader(bool on) {
     reader_ = on;
     back_->setVisible(on);
     stars_->setBrief(on);
-    for (const Tab t : {About, Preset, Setup}) tabs_[t]->setVisible(!on);
+    for (const Tab t : {About, Preset, Setup, Raw}) tabs_[t]->setVisible(!on);
     tab_ = on ? Instructions : About;
     if (program_) showVariant();
 }
@@ -744,6 +748,15 @@ void DetailPanel::fillSetup() {
     }
     setupRows_->addWidget(steps);
     setupRows_->addStretch();
+}
+
+void DetailPanel::fillRaw() {
+    if (!program_) return;
+    QFile f(catalog_->file);
+    int first = 1;
+    const QByteArray text = f.open(QIODevice::ReadOnly) ? edits::entryText(f.readAll(), program_->id, &first) : QByteArray();
+    const Listing l = text.isEmpty() ? Listing() : Listing::yaml(text, first);
+    raw_->show(paths::name(catalog_->file), l.lines.isEmpty() ? "This program is no longer in the file" : text::count(l.lines.size(), "line", "lines"), l);
 }
 
 void DetailPanel::fillInstructions() {

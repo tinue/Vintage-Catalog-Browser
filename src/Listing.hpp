@@ -24,7 +24,7 @@ struct Listing {
     static Listing read(const QByteArray& file);
     // An assembly source, its lines counted from 1.
     static Listing assembly(const QByteArray& file);
-    // A preset of Calc-U, a YAML file, its lines counted too.
-    static Listing preset(const QByteArray& file);
+    // YAML: a preset of Calc-U, or a part of the catalog that starts in this line.
+    static Listing yaml(const QByteArray& file, int firstLine = 1);
     static QList<Part> parts(const QString& text);
 };

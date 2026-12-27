@@ -58,8 +58,8 @@ QList<Listing::Part> Listing::parts(const QString& text) {
     return all;
 }
 
-// The lines counted from 1. `remark`: where in a line the remark starts, or -1.
-static Listing counted(const QByteArray& file, int (*remark)(const QString&)) {
+// The lines counted. `remark`: where in a line the remark starts, or -1.
+static Listing counted(const QByteArray& file, int first, int (*remark)(const QString&)) {
     Listing l;
     QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
     QString text = utf8.decode(withoutMark(file));
@@ -67,7 +67,7 @@ static Listing counted(const QByteArray& file, int (*remark)(const QString&)) {
     text.replace("\r\n", "\n").replace('\r', '\n');
     if (text.endsWith('\n')) text.chop(1);
     for (const QString& s : text.split('\n')) {
-        Listing::Line line{QString::number(l.lines.size() + 1), s, {}};
+        Listing::Line line{QString::number(l.lines.size() + first), s, {}};
         if (const int at = remark(s); at >= 0) line.parts.append({at, int(s.size()) - at, Listing::Remark});
         l.lines.append(line);
     }
@@ -75,7 +75,7 @@ static Listing counted(const QByteArray& file, int (*remark)(const QString&)) {
 }
 
 Listing Listing::assembly(const QByteArray& file) {
-    return counted(file, [](const QString& s) {
+    return counted(file, 1, [](const QString& s) {
         QChar quote;
         for (int i = 0; i < s.size(); ++i) {
             const QChar c = s[i];
@@ -88,8 +88,8 @@ Listing Listing::assembly(const QByteArray& file) {
     });
 }
 
-Listing Listing::preset(const QByteArray& file) {
-    return counted(file, [](const QString& s) {
+Listing Listing::yaml(const QByteArray& file, int firstLine) {
+    return counted(file, firstLine, [](const QString& s) {
         QChar quote;
         for (int i = 0; i < s.size(); ++i) {
             const QChar c = s[i], before = i ? s[i - 1] : QChar(' ');

@@ -9,6 +9,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QSignalBlocker>
 #include <QSyntaxHighlighter>
 #include <QTextBlock>
@@ -240,6 +241,17 @@ void SourceView::show(const QList<SourceFile>& files, bool links, int step) {
     open();
 }
 
+void SourceView::show(const QString& name, const QString& about, const Listing& text) {
+    all_.clear();
+    for (QWidget* w : std::initializer_list<QWidget*>{files_, link_, why_}) w->hide();
+    name_->setText(name);
+    about_ = about;
+    const int at = edit_->verticalScrollBar()->value();
+    edit_->show(text);
+    info();
+    edit_->verticalScrollBar()->setValue(at);   // a mark has changed: the reader stays at this place
+}
+
 std::optional<SourceFile> SourceView::current() const {
     const int i = files_->currentIndex();
     return i >= 0 && i < all_.size() ? std::optional(all_[i]) : std::nullopt;
@@ -294,7 +306,7 @@ void SourceView::open() {
         readOnly_ = QString("The file is missing. ") + (now->preset ? "Setup" : "Change link…") + " names another one";
     } else {
         const QByteArray data = f.readAll();
-        const Listing l = now->preset ? Listing::preset(data) : now->kind == Step::Assembly ? Listing::assembly(data) : Listing::read(data);
+        const Listing l = now->preset ? Listing::yaml(data) : now->kind == Step::Assembly ? Listing::assembly(data) : Listing::read(data);
         about_ = text::size(data.size()) + ", " + text::count(l.lines.size(), "line", "lines") + (l.utf8 ? "" : ", not UTF-8");
         readOnly_ = l.utf8 ? "" : "Only a UTF-8 file can be edited here";
         edit_->show(l);

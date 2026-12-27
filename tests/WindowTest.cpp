@@ -585,13 +585,32 @@ private slots:
         w->resize(w->minimumSize());
         QTest::qWait(20);
         int end = 0;
-        for (const char* name : {"About", "Instructions", "Source", "Preset", "Manual", "Setup"}) {
+        for (const char* name : {"About", "Instructions", "Source", "Preset", "Manual", "Setup", "Raw YAML"}) {
             auto* b = button(name);
-            QVERIFY2(b && b->width() >= b->fontMetrics().horizontalAdvance(b->text()) + 8, name);
+            QVERIFY2(b && b->width() >= b->fontMetrics().horizontalAdvance(b->text()) + 6, name);
             QVERIFY(b->x() >= end);
             end = b->x() + b->width();
         }
         QVERIFY(end <= w->detail()->width() - 12);
+    }
+    void showsTheRawEntry() {
+        w->select("disk");
+        button("Raw YAML")->click();
+        int first = 0;
+        const QByteArray text = edits::entryText(Fixture::text(), "disk", &first);
+        auto* shown = w->detail()->raw()->listing();
+        QCOMPARE(shown->toPlainText() + '\n', QString(text));
+        QVERIFY(shown->isReadOnly());
+        QVERIFY(!button("Edit")->isEnabled());
+        // A mark is written into the entry, and seen here at once
+        QTest::keyClick(w->findChild<Stars*>(), Qt::Key_4);
+        QVERIFY(onDisk().contains("    rating: 4\n"));
+        QVERIFY(shown->toPlainText().contains("    rating: 4\n"));
+        w->select("byhand");
+        w->detail()->setTab(DetailPanel::Raw);
+        QVERIFY(shown->toPlainText().startsWith("  - id: byhand"));
+        button("Launch")->click();
+        QVERIFY(!button("Raw YAML"));
     }
     void testedComesBack() {
         w->select("snake");

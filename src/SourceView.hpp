@@ -42,6 +42,8 @@ public:
     explicit SourceView(QWidget* parent = nullptr);
     // `links`: with the button that names another file. `step`: whose file to show, if it is there.
     void show(const QList<SourceFile>& files, bool links, int step = -1);
+    // A text that is only read here.
+    void show(const QString& name, const QString& about, const Listing& text);
     std::optional<SourceFile> current() const;
     ListingEdit* listing() const { return edit_; }
     // Why the file can't be edited; empty: it can.

@@ -492,6 +492,27 @@ bool edit(const QByteArray& before, const QString& file, const QList<Change>& ch
     return false;
 }
 
+QByteArray entryText(const QByteArray& text, const QString& program, int* firstLine) {
+    YamlNode root;
+    const YamlNode* n = parse(text, &root) ? entry(root.find("programs"), program) : nullptr;
+    if (!n || !n->line) return {};
+    const QList<QByteArray> lines = text.split('\n');
+    const auto indent = [](const QByteArray& l) {
+        qsizetype at = 0;
+        while (at < l.size() && l[at] == ' ') ++at;
+        return at;
+    };
+    const qsizetype first = n->line - 1, own = indent(lines[first]);
+    qsizetype end = first + 1;   // behind the last line that belongs to it
+    for (qsizetype i = first + 1; i < lines.size(); ++i) {
+        if (lines[i].trimmed().isEmpty()) continue;
+        if (indent(lines[i]) <= own) break;
+        end = i + 1;
+    }
+    *firstLine = int(first) + 1;
+    return lines.mid(first, end - first).join('\n') + '\n';
+}
+
 bool write(const QString& file, const QByteArray& data) {
     QSaveFile f(file);
     f.setDirectWriteFallback(true);   // a folder where no other file can be made

@@ -1,5 +1,5 @@
 // One program: what it is, its instructions, source and manual, how it is set up, and how it is launched. In the
-// catalog each of these can be edited. As the reader beside the emulator it has neither About nor Preset nor Setup.
+// catalog each of these can be edited. As the reader beside the emulator it has only instructions, source and manual.
 #pragma once
 
 #include "Catalog.hpp"
@@ -21,11 +21,11 @@ class SourceView;
 class DetailPanel : public Panel {
     Q_OBJECT
 public:
-    enum Tab { About, Instructions, Source, Preset, Manual, Setup };
-    static constexpr int kTabs = 6;
+    enum Tab { About, Instructions, Source, Preset, Manual, Setup, Raw };
+    static constexpr int kTabs = 7;
     explicit DetailPanel(QWidget* parent = nullptr);
     // All the names of the tabs can be read, however small the window is.
-    static constexpr int kTightTabs = 500;
+    static constexpr int kTightTabs = 590;
     void setCatalog(const Catalog* c) { catalog_ = c; program_ = nullptr; }
     // `machine`: the one of the filter, or empty.
     void show(const Program* p, const QString& machine);
@@ -57,6 +57,7 @@ public:
     const Launch& launch() const { return launch_; }
     SourceView* source() const { return source_; }
     SourceView* preset() const { return preset_; }
+    SourceView* raw() const { return raw_; }
 
 signals:
     void launched();
@@ -76,6 +77,7 @@ private:
     void fillAbout();
     void fillInstructions();
     void fillSetup();
+    void fillRaw();   // from the file as it is now
     void showButtons();
     QString instructionsFile() const;       // as the catalog names it: the edition's, else the program's
     QList<SourceFile> sources() const;
@@ -104,7 +106,7 @@ private:
     bool refused_ = false;                  // the alert is about the form
     bool stale_ = false;                    // the colours have changed behind the form
     QTextBrowser* text_;
-    SourceView *source_, *preset_;
+    SourceView *source_, *preset_, *raw_;
     QWidget* noPreset_;
     ManualView* manual_;
     QWidget* editionBox_;
