@@ -9,7 +9,7 @@
 class ProgramModel : public QAbstractListModel {
     Q_OBJECT
 public:
-    enum { Display = Qt::UserRole };   // the file of the picture of the display, or empty
+    enum { Display = Qt::UserRole, Status, Rating };   // the file of the picture of the display, or empty; the marks
     using QAbstractListModel::QAbstractListModel;
     // `machine`: its variants' pictures count (§3.2).
     void show(const Catalog* c, const QList<const Program*>& programs, const QString& machine);
@@ -17,6 +17,7 @@ public:
     QVariant data(const QModelIndex& i, int role) const override;
     const Program* at(int row) const { return programs_.value(row); }
     int rowOf(const QString& id) const;
+    const QList<const Program*>& programs() const { return programs_; }
     static QString displayOf(const Catalog& c, const Program& p, const QString& machine);
 
 private:

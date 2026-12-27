@@ -44,6 +44,31 @@ FilterPanel::FilterPanel(QWidget* parent) : Panel("Filter", parent) {
     v->addSpacing(8);
     language_ = combo("Language");
     v->addSpacing(8);
+    auto* pair = new QHBoxLayout;
+    pair->setSpacing(8);
+    v->addLayout(pair);
+    v->addSpacing(8);
+    const auto half = [&](const QString& name) {
+        auto* column = new QVBoxLayout;
+        column->setSpacing(4);
+        column->addWidget(fieldName(name));
+        auto* c = new QComboBox;
+        c->setAccessibleName(name);
+        c->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        c->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+        column->addWidget(c);
+        pair->addLayout(column, 1);
+        connect(c, &QComboBox::activated, this, &FilterPanel::edited);
+        return c;
+    };
+    rating_ = half("Rating");
+    rating_->addItem("Any", 0);
+    rating_->addItem("5 stars", 5);
+    for (int n = 4; n > 0; --n) rating_->addItem(QString("At least %1").arg(n), n);
+    rating_->addItem("Not rated", Filter::kNotRated);
+    status_ = half("Status");
+    status_->addItem("Any", -1);
+    for (const auto s : {Program::New, Program::Started, Program::Todo, Program::Done}) status_->addItem(mark::word(s), int(s));
     v->addWidget(fieldName("Only programs"));
     const auto check = [&](const QString& text) {
         auto* c = new QCheckBox(text);
@@ -55,6 +80,7 @@ FilterPanel::FilterPanel(QWidget* parent) : Panel("Filter", parent) {
     pictures_ = check("with pictures");
     help_ = check("with instructions");
     sound_ = check("without problems");
+    neverLaunched_ = check("never launched");
     v->addStretch();
     scroll->setWidget(inside);
     all->addWidget(scroll, 1);
@@ -71,11 +97,12 @@ void FilterPanel::setCatalog(const Catalog* c) {
     clearLayout(categories_);
     buttons_.clear();
     const auto add = [&](const QString& id, const QString& heading) {
-        auto* b = new CategoryButton(heading);
+        auto* b = new CategoryButton(heading, id == Filter::kFavorites);
         categories_->addWidget(b);
         buttons_.append({id, b});
         connect(b, &QAbstractButton::clicked, this, &FilterPanel::edited);
     };
+    add(Filter::kFavorites, "Favorites");
     add({}, "All");
     for (const Category& x : c->categories) add(x.id, x.heading);
     QStringList languages;
@@ -107,6 +134,9 @@ void FilterPanel::show(const Filter& f) {
     pictures_->setChecked(f.pictures);
     help_->setChecked(f.help);
     sound_->setChecked(f.sound);
+    neverLaunched_->setChecked(f.neverLaunched);
+    rating_->setCurrentIndex(rating_->findData(f.rating));
+    status_->setCurrentIndex(status_->findData(f.status ? int(*f.status) : -1));
     clear_->setEnabled(f != Filter{});
 }
 
@@ -121,5 +151,9 @@ void FilterPanel::edited() {
     f.pictures = pictures_->isChecked();
     f.help = help_->isChecked();
     f.sound = sound_->isChecked();
+    f.neverLaunched = neverLaunched_->isChecked();
+    f.rating = rating_->currentData().toInt();
+    const int status = status_->currentData().toInt();
+    f.status = status < 0 ? std::nullopt : std::optional(Program::Status(status));
     emit changed(f);
 }

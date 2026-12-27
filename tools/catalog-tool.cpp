@@ -11,6 +11,7 @@
 #include <cstdio>
 
 #include "Catalog.hpp"
+#include "Marks.hpp"
 #include "Preset.hpp"
 
 static QJsonArray list(const QStringList& l) { return QJsonArray::fromStringList(l); }
@@ -47,6 +48,14 @@ static QJsonObject step(const Step& s) {
     return o;
 }
 
+static QJsonObject work(const Work& w) {
+    QJsonObject o;
+    for (int i = 0; i < Work::kParts; ++i)
+        if (w.parts[i]) o[marks::kParts[i]] = marks::kStates[w.parts[i] - 1];
+    if (!w.note.isEmpty()) o["note"] = w.note;
+    return o;
+}
+
 static QJsonObject json(const Catalog& c) {
     QJsonArray categories, programs;
     for (const Category& x : c.categories) categories.append(QJsonArray{x.id, x.heading});
@@ -59,12 +68,13 @@ static QJsonObject json(const Catalog& c) {
                 {"instructions", v.instructions}, {"screenshots", pictures(v.screenshots)}, {"outputs", pictures(v.outputs)},
                 {"documents", documents(v.documents)}, {"authors", list(v.authors)}, {"language", list(v.language)},
                 {"source", v.source}, {"rights", v.rights}, {"requires", hardware(v.needs)}, {"optional", hardware(v.optional)},
-                {"load", load}, {"presets", list(v.presets)}, {"tested", list(v.tested)}, {"known-problem", v.knownProblem}});
+                {"load", load}, {"presets", list(v.presets)}, {"tested", list(v.tested)}, {"known-problem", v.knownProblem},
+                {"launched", v.launched}, {"work", work(v.work)}});
         }
         programs.append(QJsonObject{{"id", p.id}, {"name", p.name}, {"tagline", p.tagline}, {"abstract", p.abstract},
             {"details", p.details}, {"instructions", p.instructions}, {"category", p.category},
             {"screenshots", pictures(p.screenshots)}, {"outputs", pictures(p.outputs)}, {"documents", documents(p.documents)},
-            {"variants", variants}});
+            {"variants", variants}, {"rating", p.rating}});
     }
     return {{"catalog-name", c.name}, {"description", c.description}, {"categories", categories}, {"programs", programs}};
 }

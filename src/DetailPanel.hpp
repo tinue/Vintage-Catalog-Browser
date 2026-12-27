@@ -3,11 +3,13 @@
 #pragma once
 
 #include "Catalog.hpp"
+#include "Marks.hpp"
 #include "Preset.hpp"
 #include "Widgets.hpp"
 
 class ManualView;
 class QComboBox;
+class QLineEdit;
 class QScrollArea;
 class QStackedWidget;
 class QGridLayout;
@@ -24,9 +26,16 @@ public:
     // `machine`: the one of the filter, or empty.
     void show(const Program* p, const QString& machine);
     void setReader(bool on);
+    void takeFocus();   // for reading: no key changes anything
     void setEmulator(bool installed, bool running);
     void setProblem(const QString& text);   // of the last launch, in place of the hint
     void refresh();                         // the colours have changed
+    void showMarks();                       // they have changed
+    void commitNote();                      // saves what was typed and not yet saved
+    // A mark that could not be saved, and why; no reason: all is well.
+    void setUnsaved(const QString& what, const QString& why = {});
+    // A mark of the program or edition that is shown.
+    marks::Change change(marks::Change::What what) const;
 
     const Program* program() const { return program_; }
     const Variant& variant() const { return program_->variants[variant_]; }
@@ -39,6 +48,8 @@ public:
 signals:
     void launched();
     void back();
+    void marked(const marks::Change& c);   // by the user
+    void retried();                        // the mark that was not saved
 
 private:
     void showVariant();
@@ -67,4 +78,10 @@ private:
     ManualView* manual_;
     QWidget* editionBox_;
     QComboBox *edition_, *runOn_;
+    Stars* stars_;
+    QWidget* alert_;
+    QLabel *unsaved_, *count_;
+    PartsRow* parts_;
+    QLineEdit* note_;
+    marks::Change noteOf_;   // whose note is in the field
 };

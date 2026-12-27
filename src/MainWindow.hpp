@@ -4,6 +4,7 @@
 
 #include "Catalog.hpp"
 #include "Filter.hpp"
+#include "Marks.hpp"
 
 class DetailPanel;
 class Dot;
@@ -49,6 +50,9 @@ private:
     void showPrograms();
     void showEmulator();
     void launch();
+    void mark(const marks::Change& c);
+    void showChanged();
+    void showNone(bool favorites);
     void setReading(bool on);
 
     Emulator* emulator_;
@@ -56,6 +60,8 @@ private:
     Filter filter_;
     QString selected_;
     bool wall_ = false, reading_ = false;
+    std::optional<marks::Change> unsaved_;
+    QHash<QString, marks::Change> launches_;   // by the preset given to the emulator
     QByteArray browsing_;   // the window's place before it became the reader
 
     QMenu* recent_;
@@ -70,6 +76,8 @@ private:
     ProgramModel *model_, *wallModel_;
     ProgramList *list_, *wallView_;
     QWidget* noneBox_;
+    QLabel* noneHint_;
+    QPushButton* noneClear_;
     DetailPanel* detail_ = nullptr;
     Dot* dot_;
 };

@@ -2,6 +2,7 @@
 // saves pictures of a real catalog in the window, to compare with the design.
 #include <QClipboard>
 #include <QComboBox>
+#include <QMenu>
 #include <QLabel>
 #include <QMimeData>
 #include <QLineEdit>
@@ -20,16 +21,18 @@
 #include "ProgramList.hpp"
 #include "SourceView.hpp"
 #include "Theme.hpp"
+#include "Widgets.hpp"
 
 class FakeEmulator : public Emulator {
 public:
-    bool here = true, runs = false;
-    QStringList opened;
+    bool here = true, runs = false, works = true;
+    QStringList presets;
     bool installed() const override { return here; }
     bool running() const override { return runs; }
     void open(const QString& p) override {
-        opened += p;
+        presets += p;
         set(true);
+        if (works) emit opened(p);
     }
     void set(bool on) {
         runs = on;
@@ -52,6 +55,17 @@ class WindowTest : public QObject {
         for (auto* l : w->findChildren<QLabel*>())
             if (l->isVisible() && l->text().contains(text)) return true;
         return false;
+    }
+
+    QByteArray onDisk() const {
+        QFile f(fx->file());
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }
+    void choose(Work::Part p, Work::State s) const { w->findChild<PartsRow*>()->part(p)->menu()->actions()[s]->trigger(); }
+    QLineEdit* note() const {
+        for (auto* e : w->findChildren<QLineEdit*>())
+            if (e->accessibleName() == "Note") return e;
+        return nullptr;
     }
 
 private slots:
@@ -144,8 +158,8 @@ private slots:
         QVERIFY(says("Starts Calc-U-1600 in its own window."));
         QVERIFY(says("Calc-U-1600 is not running"));
         button("Launch")->click();
-        QCOMPARE(emulator->opened.size(), 1);
-        QVERIFY(QFile::exists(emulator->opened[0]));
+        QCOMPARE(emulator->presets.size(), 1);
+        QVERIFY(QFile::exists(emulator->presets[0]));
         QVERIFY(w->reading());
         QCOMPARE(w->width(), MainWindow::kReaderWidth);
         QCOMPARE(w->windowTitle(), "Snake");
@@ -153,7 +167,7 @@ private slots:
         QVERIFY(!button("About"));
         QVERIFY(says("Uses the Calc-U-1600 that is open."));
         button("Start again")->click();
-        QCOMPARE(emulator->opened.size(), 2);
+        QCOMPARE(emulator->presets.size(), 2);
         emulator->set(false);   // the user quits it
         QVERIFY(w->reading());
         QVERIFY(button("Launch"));
@@ -220,6 +234,102 @@ private slots:
         QVERIFY(b->width() >= QFontMetrics(b->font()).horizontalAdvance("START AGAIN") + 20);
         QVERIFY(b->geometry().right() < w->detail()->width() - 10);
     }
+    void rates() {
+        w->select("snake");
+        auto* stars = w->findChild<Stars*>();
+        QTest::mouseClick(stars, Qt::LeftButton, {}, stars->star(4).center());
+        QCOMPARE(stars->rating(), 4);
+        QVERIFY(onDisk().contains("    rating: 4\n"));
+        QTest::keyClick(stars, Qt::Key_Right);
+        QCOMPARE(w->catalog().find("snake")->rating, 5);
+        Filter f;
+        f.category = Filter::kFavorites;
+        w->setFilter(f);
+        QCOMPARE(w->programs()->rowCount(), 1);
+        QTest::mouseClick(stars, Qt::LeftButton, {}, stars->star(5).center());   // the same one: away with it
+        QCOMPARE(onDisk(), Fixture::text());
+        QCOMPARE(w->programs()->rowCount(), 0);
+        QCOMPARE(w->detail()->program()->id, "snake");   // it stays
+        QVERIFY(says("No favorites yet"));
+        button("Show all programs")->click();
+        QCOMPARE(w->programs()->rowCount(), 3);
+    }
+    void tracksTheWork() {
+        w->select("disk");
+        choose(Work::Documentation, Work::Todo);
+        QVERIFY(onDisk().contains("        work:\n          documentation: todo\n        load:\n"));
+        QCOMPARE(w->catalog().find("disk")->status(), Program::Todo);
+        QTest::keyClicks(note(), "Explain it");
+        w->select("snake");   // without Enter
+        QVERIFY(onDisk().contains("          note: Explain it\n"));
+        QVERIFY(note()->text().isEmpty());
+        w->select("disk");
+        QCOMPARE(note()->text(), "Explain it");
+        Filter f;
+        f.status = Program::Todo;
+        w->setFilter(f);
+        QCOMPARE(w->programs()->rowCount(), 1);
+        choose(Work::Documentation, Work::Fixed);
+        QCOMPARE(w->programs()->rowCount(), 0);
+    }
+    void keepsTheNoteOfAnEdition() {
+        w->select("disk");
+        QTest::keyClicks(note(), "For small");
+        for (auto* c : w->findChildren<EditionCard*>())
+            if (c->text() == "Big") c->click();
+        QCOMPARE(w->catalog().find("disk")->variants[0].work.note, "For small");
+        QVERIFY(w->catalog().find("disk")->variants[1].work.note.isEmpty());
+        QVERIFY(note()->text().isEmpty());
+    }
+    void countsLaunches() {
+        w->select("snake");
+        QVERIFY(says("Never launched"));
+        button("Launch")->click();
+        QVERIFY(says("Launched once"));
+        QVERIFY(!w->findChild<Stars*>()->hasFocus());
+        button("Start again")->click();
+        QVERIFY(says("Launched twice"));
+        QVERIFY(onDisk().contains("    launched: 2\n"));
+        emulator->works = false;
+        button("Start again")->click();
+        QVERIFY(says("Launched twice"));
+    }
+    void tellsWhatIsNotSaved() {
+        w->select("snake");
+        QFile::setPermissions(fx->file(), QFile::ReadOwner);
+        choose(Work::Launch, Work::Ok);
+        QVERIFY(says("Launch status not saved."));
+        QVERIFY(says("The catalog file can't be written."));
+        QCOMPARE(w->catalog().find("snake")->status(), Program::New);
+        QTest::keyClicks(note(), "Kept");
+        QTest::keyClick(note(), Qt::Key_Return);
+        QVERIFY(says("Note not saved."));
+        QCOMPARE(note()->text(), "Kept");
+        button("Launch")->click();
+        QCOMPARE(emulator->presets.size(), 1);
+        QVERIFY(says("Launch count not saved."));
+        QFile::setPermissions(fx->file(), QFile::ReadOwner | QFile::WriteOwner);
+        button("Try again")->click();
+        QVERIFY(!says("not saved."));
+        QVERIFY(says("Launched once"));
+    }
+    void keepsWhatOthersWrote() {
+        w->select("snake");
+        fx->write("test.catalog.yaml", Fixture::text().replace("tagline: Eat and grow", "tagline: Written meanwhile"));
+        choose(Work::Program, Work::Ok);
+        QVERIFY(onDisk().contains("tagline: Written meanwhile"));
+        QVERIFY(onDisk().contains("      program: ok\n"));
+        QVERIFY(says("Written meanwhile"));
+        QCOMPARE(w->detail()->program()->id, "snake");
+    }
+    void theSmallestReaderShowsTheButton() {
+        w->select("disk");
+        button("Launch")->click();
+        w->resize(400, 480);
+        QCoreApplication::processEvents();
+        QCOMPARE(w->size(), QSize(400, 480));
+        QVERIFY(button("Start again")->geometry().right() < w->detail()->width() - 10);
+    }
     void withoutTheEmulator() {
         emulator->here = false;
         emulator->set(false);
@@ -258,6 +368,7 @@ private slots:
         const QString folder = qEnvironmentVariable("CATALOG_SHOTS"), file = qEnvironmentVariable("CATALOG_FILE");
         if (folder.isEmpty() || file.isEmpty()) QSKIP("CATALOG_SHOTS and CATALOG_FILE are not set");
         QVERIFY(QDir().mkpath(folder));
+        emulator->works = false;   // else it would count the launches in that catalog
         QString error;
         QVERIFY2(w->open(file, &error), qPrintable(error));
         for (const bool dark : {false, true}) {
@@ -302,8 +413,23 @@ private slots:
             w->select("filex");
             button("Launch")->click();
             shot("reader-editions");
+            w->resize(400, 480);
+            shot("reader-smallest");
+            w->resize(MainWindow::kReaderWidth, 832);
+            w->detail()->setUnsaved("Rating", "The catalog file can't be written.");
+            auto* part = w->findChild<PartsRow*>()->part(Work::Documentation);
+            part->click();
+            shot("reader-not-saved");
+            QVERIFY(part->menu()->grab().save(QDir(folder).filePath(dark ? "menu-dark.png" : "menu.png")));
+            part->menu()->close();
+            w->detail()->setUnsaved({});
             button("Back to catalog")->click();
             emulator->set(false);
+            w->select("tetris");
+            const QSize before = w->size();
+            w->resize(w->minimumSize());
+            shot("smallest");
+            w->resize(before);
         }
     }
 };

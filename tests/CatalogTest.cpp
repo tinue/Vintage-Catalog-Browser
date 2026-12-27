@@ -2,6 +2,7 @@
 #include "Filter.hpp"
 #include "Fixture.hpp"
 #include "Listing.hpp"
+#include "Marks.hpp"
 #include "Paths.hpp"
 #include "Preset.hpp"
 
@@ -83,6 +84,150 @@ private slots:
         f.help = true;
         QVERIFY(ids(f).contains("snake"));
         QVERIFY(!ids(f).contains("byhand"));
+    }
+    void readsMarks() {
+        QByteArray t = Fixture::text();
+        t.replace("    tested: [emulator]\n", "    tested: [emulator]\n    rating: 5\n    launched: 3\n    work: { launch: ok, note: 'a: b' }\n");
+        Catalog m;
+        QString error;
+        QVERIFY2(Catalog::parse(t, fx.file(), &m, &error), qPrintable(error));
+        const Program& p = *m.find("snake");
+        QCOMPARE(p.rating, 5);
+        QCOMPARE(p.variants[0].launched, 3);
+        QCOMPARE(p.variants[0].work.parts[Work::Launch], Work::Ok);
+        QCOMPARE(p.variants[0].work.note, "a: b");
+        QCOMPARE(p.status(), Program::Started);
+        QVERIFY(p.launched());
+        for (const char* bad : {"rating: 6", "rating: 0", "work: { launch: done }", "work: { sound: ok }", "launched: -1"}) {
+            QByteArray u = Fixture::text();
+            u.replace("    tested: [emulator]\n", QByteArray("    ") + bad + "\n");
+            QVERIFY2(!Catalog::parse(u, fx.file(), &m, &error), bad);
+        }
+        // With variants, they stand in these
+        QByteArray u = Fixture::text();
+        u.replace("    variants:\n", "    launched: 1\n    variants:\n");
+        QVERIFY(!Catalog::parse(u, fx.file(), &m, &error));
+    }
+    void status() {
+        Program p = *c.find("disk");
+        QCOMPARE(p.status(), Program::New);
+        for (auto& s : p.variants[0].work.parts) s = Work::GivenUp;
+        QCOMPARE(p.status(), Program::Started);   // the other edition
+        for (auto& s : p.variants[1].work.parts) s = Work::Ok;
+        QCOMPARE(p.status(), Program::Done);
+        p.variants[1].work.parts[2] = Work::Todo;
+        QCOMPARE(p.status(), Program::Todo);
+    }
+    void filtersMarks() {
+        Catalog m = c;
+        m.programs[0].rating = 5;
+        m.programs[1].rating = 3;
+        m.programs[1].variants[1].launched = 1;
+        m.programs[2].variants[0].work.parts[0] = Work::Todo;
+        const auto ids = [&](const Filter& f) {
+            QStringList s;
+            for (const Program* p : f.apply(m)) s += p->id;
+            return s;
+        };
+        Filter f;
+        f.category = Filter::kFavorites;
+        QCOMPARE(ids(f), QStringList({"snake"}));
+        QCOMPARE(f.perCategory(m).value(Filter::kFavorites), 1);
+        f = {};
+        f.rating = 3;
+        QCOMPARE(ids(f), QStringList({"disk", "snake"}));
+        f.rating = Filter::kNotRated;
+        QCOMPARE(ids(f), QStringList({"byhand"}));
+        f = {};
+        f.neverLaunched = true;
+        QCOMPARE(ids(f), QStringList({"byhand", "snake"}));
+        f = {};
+        f.status = Program::Todo;
+        QCOMPARE(ids(f), QStringList({"byhand"}));
+    }
+    // One change after the other; each may touch its own lines only.
+    void writesMarks() {
+        using marks::Change;
+        QByteArray t = Fixture::text();
+        t.replace("    load:\n      - basic: snake.bas\n      - type", "    # How it starts\n    load:   # steps\n      - basic: snake.bas\n      - type");
+        const QByteArray original = t;
+        const auto change = [&](const Change& x) {
+            QByteArray out;
+            Catalog result;
+            QString error;
+            if (!marks::edit(t, fx.file(), x, &out, &result, &error)) qFatal("%s", qPrintable(error));
+            t = out;
+        };
+        const auto state = [](const QString& p, const QString& v, Work::Part part, Work::State s) {
+            return Change{Change::State, p, v, 0, part, s, {}};
+        };
+        const auto note = [](const QString& p, const QString& v, const QString& s) {
+            return Change{Change::Note, p, v, 0, {}, {}, marks::line(s)};
+        };
+        change({Change::Rating, "snake", {}, 4, {}, {}, {}});
+        change({Change::Launch, "snake", {}, 0, {}, {}, {}});
+        change({Change::Launch, "snake", {}, 0, {}, {}, {}});
+        change(state("snake", {}, Work::Pictures, Work::Ok));
+        change(note("snake", {}, "Explain: the #1"));
+        change(state("snake", {}, Work::Launch, Work::GivenUp));
+        QVERIFY2(t.contains("    launched: 2\n    work:\n      launch: given-up\n      pictures: ok\n      note: 'Explain: the #1'\n    # How it starts\n    load:   # steps\n"), t);
+        QVERIFY(t.contains("    rating: 4\n"));
+        change({Change::Rating, "disk", {}, 5, {}, {}, {}});
+        change({Change::Launch, "disk", "big", 0, {}, {}, {}});
+        change(state("disk", "big", Work::Program, Work::Todo));
+        QVERIFY2(t.contains("          ram: 80\n        launched: 1\n        work:\n          program: todo\n        load:\n"), t);
+        QVERIFY(t.contains("    rating: 5\n    variants:\n"));
+        // All taken away again but for the launches
+        change({Change::Rating, "snake", {}, 0, {}, {}, {}});
+        change({Change::Rating, "disk", {}, 0, {}, {}, {}});
+        change(state("snake", {}, Work::Launch, Work::Unchecked));
+        change(state("snake", {}, Work::Pictures, Work::Unchecked));
+        change(note("snake", {}, ""));
+        change(state("disk", "big", Work::Program, Work::Unchecked));
+        t.replace("    launched: 2\n", "").replace("        launched: 1\n", "");
+        QCOMPARE(t, original);
+    }
+    void writesMarksInOtherLayouts() {
+        using marks::Change;
+        const Change fixed{Change::State, "snake", {}, 0, Work::Program, Work::Fixed, {}};
+        const auto with = [&](const QByteArray& keys, const Change& x) {
+            QByteArray t = Fixture::text(), out;
+            t.replace("    tested: [emulator]\n", keys);
+            Catalog result;
+            QString error;
+            return marks::edit(t, fx.file(), x, &out, &result, &error) ? out : error.toUtf8();
+        };
+        QVERIFY(with("    work: { launch: ok, note: 'a: b' }   # mine\n", fixed).contains("    work:   # mine\n      launch: ok\n      program: fixed\n      note: 'a: b'\n"));
+        QVERIFY(with("    work:\n      # first\n      program: todo   # soon\n", fixed).contains("    work:\n      # first\n      program: fixed   # soon\n"));
+        QByteArray crlf = Fixture::text().replace("\n", "\r\n"), out;
+        Catalog result;
+        QString error;
+        QVERIFY(marks::edit(crlf, fx.file(), fixed, &out, &result, &error));
+        QVERIFY(out.contains("    work:\r\n      program: fixed\r\n"));
+        QCOMPARE(out.count('\n'), out.count("\r\n"));
+        Change gone = fixed;
+        gone.program = "gone";
+        QVERIFY(with("", gone).contains("no longer has this program"));
+    }
+    void notes_data() {
+        QTest::addColumn<QString>("typed");
+        QTest::addColumn<QString>("kept");
+        for (const char* s : {"Simple", "It's # one", "yes", "12", "- dash", "[a", "\"quoted\"", "C:\\x: y", "ends:", "'a' and 'b'", "\u00dcber \u2192 80%", "{x}", "2026-12-27", "a \"b # c\" d"})
+            QTest::newRow(s) << QString(s) << QString(s);
+        QTest::newRow("lines") << " a\nb\t c " << "a b c";
+        QTest::newRow("both quotes") << "It's \"x\": y" << QString::fromUtf8("It\u2019s \"x\": y");
+        QTest::newRow("quote and backslash") << "'\\n: x" << QString::fromUtf8("\u2019\\n: x");
+    }
+    void notes() {
+        QFETCH(QString, typed);
+        QFETCH(QString, kept);
+        QCOMPARE(marks::line(typed), kept);
+        QByteArray out;
+        Catalog result;
+        QString error;
+        const marks::Change x{marks::Change::Note, "snake", {}, 0, {}, {}, kept};
+        QVERIFY2(marks::edit(Fixture::text(), fx.file(), x, &out, &result, &error), qPrintable(error));
+        QCOMPARE(result.find("snake")->variants[0].work.note, kept);
     }
     void listing() {
         QFile f(fx.at("snake.bas"));

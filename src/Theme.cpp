@@ -27,6 +27,7 @@ Colours light() {
     c.link = "#7a2418"; c.key = "#2b2622"; c.keyInk = "#f4f2ee";
     c.warnBg = "#f6e2c0"; c.warnInk = "#5c3900"; c.warnEdge = "#b9812c";
     c.keyword = "#7a2418"; c.string = "#2f5e24"; c.number = "#234e78"; c.found = "#f3d98a";
+    c.star = "#d4683a"; c.starEdge = "#9e4a22"; c.todo = "#ee9820"; c.todoInk = "#2b1c00";
     return c;
 }
 
@@ -43,6 +44,7 @@ Colours dark() {
     c.selected = "#5a3b28"; c.link = "#f0936a"; c.key = "#120f0d";
     c.warnBg = "#3d2e14"; c.warnInk = "#f4c070";
     c.keyword = "#f0a070"; c.string = "#a9d398"; c.number = "#9cc4ea"; c.found = "#6b4e12";
+    c.star = c.starEdge = "#e0784a";
     return c;
 }
 
@@ -83,9 +85,10 @@ QTextBrowser#text, QScrollArea#about, QScrollArea#filter, QWidget#inside { backg
 QPlainTextEdit#listing { background: %field; border: 0; color: %fg; }
 QLabel#lcd { background: %lcd; color: %lcdInk; border: 4px solid %lcdFrame; border-radius: 6px; padding: 3px 7px;
     selection-background-color: %lcdInk; selection-color: %lcd; }
-QLabel#warning { background: %warnBg; color: %warnInk; border: 1px solid %warnEdge; border-radius: 4px; padding: 5px 9px; }
+QLabel#warning, QFrame#alert { background: %warnBg; color: %warnInk; border: 1px solid %warnEdge; border-radius: 4px; padding: 5px 9px; }
 QLabel#pill { background: %well; color: %fg; border: 1px solid %hair; border-radius: 4px; padding: 7px 9px; }
 QFrame#document { background: %field; border: 1px solid %hair; border-radius: 4px; }
+QFrame#alert QLabel { color: %warnInk; }
 QFrame#rule { background: %hair; border: 0; }
 QLabel#small { color: %fg3; }
 QLabel#tagline { color: %fg2; }
@@ -123,6 +126,14 @@ void refresh(QApplication& app) {
 }  // namespace
 
 const Colours& colours() { return current; }
+
+Colours Colours::onSelected() const {
+    Colours c = *this;
+    c.fg = c.fg2 = selectedInk;
+    c.fg3 = "#d6d0c6"; c.running = "#8fd07a"; c.warnInk = "#f6e2c0";
+    c.star = c.starEdge = "#e88a5e";
+    return c;
+}
 
 QFont body(int px, int weight) {
     QFont f("Archivo");

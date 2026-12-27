@@ -10,11 +10,13 @@
 
 struct Picture {
     QString file, caption;
+    bool operator==(const Picture&) const = default;
 };
 
 struct Document {
     QString file, title;
     QStringList language;
+    bool operator==(const Document&) const = default;
 };
 
 // `requires` or `optional` (§4). 0 or empty: not named.
@@ -27,6 +29,7 @@ struct Hardware {
     bool bare() const;
     // One phrase for each need, without `other`: "48 KB RAM in total".
     QStringList phrases() const;
+    bool operator==(const Hardware&) const = default;
 };
 
 // One step of `load` (§5).
@@ -40,6 +43,17 @@ struct Step {
     QString machine, mem, mem1, mem2;     // of Assembly
     QList<QPair<QString, qint64>> defines;
     bool isFile() const { return kind <= Store; }
+    bool operator==(const Step&) const = default;
+};
+
+// The owner's work on a variant (§3.3).
+struct Work {
+    enum State { Unchecked, Ok, Todo, Fixed, GivenUp };
+    enum Part { Launch, Program, Documentation, Pictures };
+    static constexpr int kParts = 4;
+    State parts[kParts] = {};
+    QString note;
+    bool operator==(const Work&) const = default;
 };
 
 // One program as it is loaded. What a variant adds to its program is only here (`screenshots` …); what it
@@ -54,7 +68,10 @@ struct Variant {
     QList<Step> load;
     QStringList presets, tested;
     QString knownProblem;
+    int launched = 0;
+    Work work;
     bool runsOn(const QString& machine) const { return needs.machines.contains(machine); }
+    bool operator==(const Variant&) const = default;
 };
 
 struct Program {
@@ -62,6 +79,7 @@ struct Program {
     QList<Picture> screenshots, outputs;
     QList<Document> documents;
     QList<Variant> variants;   // at least one
+    int rating = 0;            // 0: not rated
     bool single() const { return variants.first().id.isEmpty(); }
 
     // The variants for a machine; all without one, or if none is for it.
@@ -70,10 +88,16 @@ struct Program {
     QList<Picture> pictures(const Variant& v) const;   // screenshots before outputs
     QList<Document> papers(const Variant& v) const;
     QStringList instructionsOf(const Variant& v) const;
+    // How far the work on all its variants is.
+    enum Status { New, Started, Todo, Done };
+    Status status() const;
+    bool launched() const;   // any of them, ever
+    bool operator==(const Program&) const = default;
 };
 
 struct Category {
     QString id, heading;
+    bool operator==(const Category&) const = default;
 };
 
 struct Catalog {
@@ -91,4 +115,5 @@ struct Catalog {
     const Program* find(const QString& id) const;
     QStringList machines() const;   // all that are named, sorted
     QString heading(const QString& category) const;
+    bool operator==(const Catalog&) const = default;
 };

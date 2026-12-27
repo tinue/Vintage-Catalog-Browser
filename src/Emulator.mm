@@ -39,10 +39,12 @@ public:
                          withApplicationAtURL:app
                                 configuration:[NSWorkspaceOpenConfiguration configuration]
                             completionHandler:^(NSRunningApplication*, NSError* error) {
-            if (!error) return;
-            const QString why = QString::fromNSString(error.localizedDescription);
+            const QString why = error ? QString::fromNSString(error.localizedDescription) : QString();
+            const bool went = !error;
             dispatch_async(dispatch_get_main_queue(), ^{
-                if (self) emit self->failed(why);
+                if (!self) return;
+                if (went) emit self->opened(preset);
+                else emit self->failed(why);
             });
         }];
     }

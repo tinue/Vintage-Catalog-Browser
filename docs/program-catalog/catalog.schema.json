@@ -31,7 +31,8 @@
         {"required": ["requires", "load"], "not": {"required": ["variants"]}},
         {
           "required": ["variants"],
-          "not": {"anyOf": [{"required": ["load"]}, {"required": ["presets"]}, {"required": ["tested"]}, {"required": ["known-problem"]}]}
+          "not": {"anyOf": [{"required": ["load"]}, {"required": ["presets"]}, {"required": ["tested"]}, {"required": ["known-problem"]},
+                            {"required": ["launched"]}, {"required": ["work"]}]}
         }
       ],
       "properties": {
@@ -55,6 +56,9 @@
         "presets": {"$ref": "#/$defs/paths"},
         "tested": {"$ref": "#/$defs/tested"},
         "known-problem": {"$ref": "#/$defs/line"},
+        "rating": {"type": "integer", "minimum": 1, "maximum": 5},
+        "launched": {"$ref": "#/$defs/launched"},
+        "work": {"$ref": "#/$defs/work"},
         "variants": {
           "type": "array",
           "minItems": 2,
@@ -110,7 +114,9 @@
               },
               "known-problem": {
                 "$ref": "#/$defs/line"
-              }
+              },
+              "launched": {"$ref": "#/$defs/launched"},
+              "work": {"$ref": "#/$defs/work"}
             }
           }
         }
@@ -122,6 +128,20 @@
       "minItems": 1,
       "uniqueItems": true,
       "items": {"enum": ["emulator", "hardware"]}
+    },
+    "launched": {"type": "integer", "minimum": 0},
+    "state": {"enum": ["ok", "todo", "fixed", "given-up"]},
+    "work": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "launch": {"$ref": "#/$defs/state"},
+        "program": {"$ref": "#/$defs/state"},
+        "documentation": {"$ref": "#/$defs/state"},
+        "pictures": {"$ref": "#/$defs/state"},
+        "note": {"$ref": "#/$defs/line"}
+      }
     },
     "machines": {
       "type": "array",

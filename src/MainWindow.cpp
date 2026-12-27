@@ -12,6 +12,7 @@
 #include <QMessageBox>
 #include <QSaveFile>
 #include <QScreen>
+#include <QScrollBar>
 #include <QSettings>
 #include <QStackedWidget>
 #include <QStandardPaths>
@@ -97,9 +98,11 @@ MainWindow::MainWindow(Emulator* emulator, QWidget* parent) : QMainWindow(parent
     auto* noneRows = new QVBoxLayout(noneBox_);
     noneRows->setAlignment(Qt::AlignTop);
     none_ = label("", theme::body(13, QFont::Bold));
-    auto* clear = button("Clear search and filters");
+    noneHint_ = label("", theme::body(13), "Give a program 5 stars and it appears here.");
+    noneClear_ = button("Clear search and filters");
     noneRows->addWidget(none_);
-    noneRows->addWidget(clear, 0, Qt::AlignLeft);
+    noneRows->addWidget(noneHint_);
+    noneRows->addWidget(noneClear_, 0, Qt::AlignLeft);
     listRows->addWidget(noneBox_, 1);
     columns->addWidget(listPanel_, 3);
 
@@ -140,7 +143,7 @@ MainWindow::MainWindow(Emulator* emulator, QWidget* parent) : QMainWindow(parent
     connect(asWall_, &QPushButton::clicked, this, [this] { setWall(true); });
     connect(filterPanel_, &FilterPanel::changed, this, &MainWindow::setFilter);
     connect(filterPanel_, &FilterPanel::cleared, this, [this] { setFilter({}); });
-    connect(clear, &QPushButton::clicked, this, [this] { setFilter({}); });
+    connect(noneClear_, &QPushButton::clicked, this, [this] { setFilter({}); });
     connect(list_->selectionModel(), &QItemSelectionModel::currentChanged, this, [this](const QModelIndex& i) {
         if (const Program* p = model_->at(i.row()); p && i.isValid() && p->id != selected_) select(p->id);
     });
@@ -154,6 +157,11 @@ MainWindow::MainWindow(Emulator* emulator, QWidget* parent) : QMainWindow(parent
     connect(wallView_, &QListView::activated, this, fromWall);
     connect(detail_, &DetailPanel::launched, this, &MainWindow::launch);
     connect(detail_, &DetailPanel::back, this, [this] { setReading(false); });
+    connect(detail_, &DetailPanel::marked, this, &MainWindow::mark);
+    connect(detail_, &DetailPanel::retried, this, [this] { if (unsaved_) mark(marks::Change(*unsaved_)); });
+    connect(emulator_, &Emulator::opened, this, [this](const QString& preset) {
+        if (const auto it = launches_.constFind(preset); it != launches_.cend()) mark(marks::Change(*it));
+    });
     connect(emulator_, &Emulator::changed, this, &MainWindow::showEmulator);
     connect(emulator_, &Emulator::failed, detail_, [this](const QString& why) { detail_->setProblem("Calc-U-1600 could not be started: " + why); });
 
@@ -206,6 +214,7 @@ void MainWindow::openOrTell(const QString& file) {
 }
 
 bool MainWindow::open(const QString& file, QString* error) {
+    detail_->commitNote();
     Catalog c;
     if (!Catalog::read(file, &c, error)) return false;
     const bool same = c.file == catalog_.file;
@@ -213,6 +222,9 @@ bool MainWindow::open(const QString& file, QString* error) {
         if (reading_) setReading(false);
         filter_ = {};
         selected_.clear();
+        launches_.clear();
+        unsaved_.reset();
+        detail_->setUnsaved({});
     }
     // Nothing may point into the old one while it goes.
     detail_->setCatalog(nullptr);
@@ -277,14 +289,61 @@ void MainWindow::showPrograms() {
     rest_->setVisible(rest > 0);
     list_->setVisible(!found.isEmpty());
     noneBox_->setVisible(found.isEmpty());
-    none_->setText(filter_.search.isEmpty() ? "No program matches these filters."
-                                            : QString::fromUtf8("No program matches “%1” with these filters.").arg(filter_.search));
+    showNone(filter_.category == Filter::kFavorites &&
+             std::none_of(catalog_.programs.cbegin(), catalog_.programs.cend(), [](const Program& p) { return p.rating == 5; }));
     // The chosen program stays, also when the filter leaves it out.
     if (!catalog_.find(selected_)) selected_ = found.isEmpty() ? QString() : found.first()->id;
     select(selected_);
 }
 
+// `favorites`: the reason is that there are none at all.
+void MainWindow::showNone(bool favorites) {
+    none_->setText(favorites                  ? "No favorites yet"
+                   : filter_.search.isEmpty() ? "No program matches these filters."
+                                              : QString::fromUtf8("No program matches “%1” with these filters.").arg(filter_.search));
+    noneHint_->setVisible(favorites);
+    noneClear_->setText(favorites ? "Show all programs" : "Clear search and filters");
+}
+
+void MainWindow::mark(const marks::Change& c) {
+    static const char* const names[] = {"Rating", "Launch count", "", "Note"};
+    Catalog now;
+    QString error;
+    if (!marks::save(catalog_.file, c, &now, &error)) {
+        unsaved_ = c;
+        detail_->setUnsaved(c.what == marks::Change::State ? mark::part(c.part) + " status" : QString(names[c.what]), error);
+        return;
+    }
+    unsaved_.reset();
+    detail_->setUnsaved({});
+    bool same;   // but for this mark
+    {
+        Catalog expected = catalog_;
+        same = marks::apply(expected, c) && expected == now;
+    }
+    if (same) {
+        marks::apply(catalog_, c);
+        return showChanged();
+    }
+    // Somebody else has changed the file too.
+    if (!open(catalog_.file, &error)) detail_->setUnsaved("Catalog", error);
+}
+
+// After a mark: the list only moves if other programs pass the filter now.
+void MainWindow::showChanged() {
+    if (filter_.apply(catalog_) == model_->programs()) {
+        filterPanel_->show(filter_);
+        list_->viewport()->update();
+        detail_->showMarks();
+        return;
+    }
+    const int at = list_->verticalScrollBar()->value();
+    showPrograms();
+    list_->verticalScrollBar()->setValue(at);
+}
+
 void MainWindow::select(const QString& id) {
+    detail_->commitNote();
     selected_ = id;
     detail_->show(catalog_.find(id), filter_.machine);
     const QSignalBlocker quiet(list_->selectionModel());
@@ -321,6 +380,7 @@ void MainWindow::showEmulator() {
 }
 
 void MainWindow::launch() {
+    detail_->commitNote();
     const Launch l = detail_->launch();
     if (!l.possible()) return;
     QString file = l.file;
@@ -337,6 +397,7 @@ void MainWindow::launch() {
     }
     if (!reading_) setReading(true);
     detail_->setProblem({});
+    launches_[file] = detail_->change(marks::Change::Launch);
     emulator_->open(file);
 }
 
@@ -348,6 +409,9 @@ void MainWindow::setReading(bool on) {
     detail_->setReader(on);
     setWall(on ? wall_ : false);
     setWindowTitle(on ? detail_->program()->name : kTitle);
+    centralWidget()->setFocus();   // not the stars, where a digit would rate
+    if (on) detail_->takeFocus();
+    else list_->setFocus();
     if (on) {
         setMinimumSize(kSmallestReader);
         if (whole) return;
@@ -375,6 +439,7 @@ void MainWindow::changeEvent(QEvent* e) {
 }
 
 void MainWindow::closeEvent(QCloseEvent* e) {
+    detail_->commitNote();
     QSettings().setValue("window/geometry", browsing_.isEmpty() ? saveGeometry() : browsing_);
     QMainWindow::closeEvent(e);
 }

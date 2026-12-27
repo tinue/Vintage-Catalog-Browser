@@ -23,6 +23,9 @@ struct Colours {
     QColor key, keyInk;                     // a key cap in the instructions
     QColor warnBg, warnInk, warnEdge, running;
     QColor keyword, string, number, found;  // the BASIC listing
+    QColor star, starEdge, todo, todoInk;   // the owner's marks
+    // As they are on the ground of a selected row.
+    Colours onSelected() const;
 };
 
 // The colours now in force.

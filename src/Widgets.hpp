@@ -6,7 +6,11 @@
 #include <QLabel>
 #include <QPushButton>
 
+#include "Catalog.hpp"
+
 class QLayout;
+class QMenu;
+namespace theme { struct Colours; }
 
 // A group box with its title on the frame.
 class Panel : public QGroupBox {
@@ -42,16 +46,19 @@ private:
 class CategoryButton : public QAbstractButton {
     Q_OBJECT
 public:
-    CategoryButton(const QString& heading, QWidget* parent = nullptr);
+    // `star`: the favorites, with a star before them and a line below.
+    CategoryButton(const QString& heading, bool star = false, QWidget* parent = nullptr);
     void setCount(int n);
     int count() const { return count_; }
-    QSize sizeHint() const override { return {180, 26}; }
+    QSize sizeHint() const override { return {180, star_ ? kHigh + 9 : kHigh}; }
 
 protected:
     void paintEvent(QPaintEvent*) override;
 
 private:
+    static constexpr int kHigh = 26;
     int count_ = 0;
+    bool star_;
 };
 
 // One edition of a program.
@@ -81,6 +88,94 @@ protected:
 private:
     bool on_ = false;
 };
+
+// Five stars to rate with: a click sets the rating, one on the same star takes it away. Keys: 0 to 5, arrows, Delete.
+class Stars : public QWidget {
+    Q_OBJECT
+public:
+    explicit Stars(QWidget* parent = nullptr);
+    void setRating(int stars);
+    int rating() const { return rating_; }
+    void setBrief(bool on);   // without the words "Not rated"
+    QSize sizeHint() const override;
+    QSize minimumSizeHint() const override { return sizeHint(); }
+    QRect star(int n) const;   // from 1 on
+
+signals:
+    void rated(int stars);
+
+protected:
+    bool event(QEvent*) override;
+    void paintEvent(QPaintEvent*) override;
+    void mouseMoveEvent(QMouseEvent*) override;
+    void mousePressEvent(QMouseEvent*) override;
+    void leaveEvent(QEvent*) override;
+    void keyPressEvent(QKeyEvent*) override;
+    void focusInEvent(QFocusEvent*) override;
+
+private:
+    int at(const QPoint& p) const;   // 0: beside them
+    int rating_ = 0, over_ = 0;
+    bool brief_ = false, byKeys_ = false;   // reached with the keyboard: shows the focus
+};
+
+// One part of the work with its state, and the menu to change it.
+class PartButton : public QAbstractButton {
+    Q_OBJECT
+public:
+    enum Size { Wide, Narrow, Narrowest };   // with the state in words; without; and closer
+    explicit PartButton(Work::Part part, QWidget* parent = nullptr);
+    void setState(Work::State s);
+    void setSize(Size s);
+    QSize sizeHint() const override;
+    QSize minimumSizeHint() const override { return {24, sizeHint().height()}; }
+    QMenu* menu() const { return menu_; }
+
+signals:
+    void changed(Work::State s);
+
+protected:
+    void paintEvent(QPaintEvent*) override;
+    void keyPressEvent(QKeyEvent*) override;
+
+private:
+    void open();
+    QFont font() const;
+    Work::State state_ = Work::Unchecked;
+    Size size_ = Wide;
+    QMenu* menu_;
+};
+
+// The four parts beside each other, as large as there is room.
+class PartsRow : public QWidget {
+    Q_OBJECT
+public:
+    explicit PartsRow(QWidget* parent = nullptr);
+    void show(const Work& w);
+    PartButton* part(Work::Part p) const { return parts_[p]; }
+
+signals:
+    void changed(Work::Part p, Work::State s);
+
+protected:
+    void resizeEvent(QResizeEvent*) override;
+
+private:
+    PartButton* parts_[Work::kParts];
+};
+
+// The owner's marks in words and as painted.
+namespace mark {
+QString word(Work::State s);         // "To do"
+QString word(Program::Status s);
+QString part(Work::Part p);          // "Documentation"
+QString stars(int n);                // "4 stars"
+void paint(QPainter& p, const QRectF& box, Work::State s, const theme::Colours& c);
+void paint(QPainter& p, const QRectF& box, Program::Status s, const theme::Colours& c);
+// The five small ones of a list row.
+inline constexpr QSize kStars{59, 11};
+void paintStars(QPainter& p, const QPoint& at, int rating, const theme::Colours& c);
+}  // namespace mark
 
 // A button of the design: "plain", "primary", "tab", or "left" and "right" of a pair.
 QPushButton* button(const QString& text, const char* look = "plain");

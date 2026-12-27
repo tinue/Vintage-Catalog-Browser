@@ -24,9 +24,9 @@ private:
     void edited();
     const Catalog* catalog_ = nullptr;
     Filter shown_;
-    QComboBox *machine_, *kind_, *language_;
+    QComboBox *machine_, *kind_, *language_, *rating_, *status_;
     QVBoxLayout* categories_;
     QList<QPair<QString, CategoryButton*>> buttons_;
-    QCheckBox *bare_, *pictures_, *help_, *sound_;
+    QCheckBox *bare_, *pictures_, *help_, *sound_, *neverLaunched_;
     QPushButton* clear_;
 };

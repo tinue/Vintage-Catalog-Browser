@@ -5,6 +5,7 @@
 
 #include "Pictures.hpp"
 #include "Theme.hpp"
+#include "Widgets.hpp"
 
 void ProgramModel::show(const Catalog* c, const QList<const Program*>& programs, const QString& machine) {
     beginResetModel();
@@ -28,7 +29,9 @@ QVariant ProgramModel::data(const QModelIndex& i, int role) const {
     switch (role) {
         case Qt::DisplayRole: return p->name;
         case Qt::ToolTipRole: return p->tagline;
-        case Qt::AccessibleDescriptionRole: return p->tagline;
+        case Qt::AccessibleDescriptionRole: return QString("%1. %2. %3").arg(p->tagline, mark::word(p->status()), mark::stars(p->rating));
+        case Status: return p->status();
+        case Rating: return p->rating;
         case Display: return displayOf(*catalog_, *p, machine_);
         default: return {};
     }
@@ -47,11 +50,13 @@ public:
     using QStyledItemDelegate::QStyledItemDelegate;
     QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override { return {200, 50}; }
     void paint(QPainter* p, const QStyleOptionViewItem& o, const QModelIndex& i) const override {
-        const auto& c = theme::colours();
         const bool on = o.state & QStyle::State_Selected;
+        const auto c = on ? theme::colours().onSelected() : theme::colours();
         p->save();
         p->fillRect(o.rect, on ? c.selected : i.row() % 2 ? c.altRow : c.field);
         QRect in = o.rect.adjusted(8, 6, -8, -6);
+        mark::paint(*p, QRectF(in.left(), o.rect.center().y() - 6, 14, 14), Program::Status(i.data(ProgramModel::Status).toInt()), c);
+        in.setLeft(in.left() + 22);
         if (const QString file = i.data(ProgramModel::Display).toString(); !file.isEmpty()) {
             const QRect box(in.right() - 161, o.rect.center().y() - 18, 162, 38);
             p->setRenderHint(QPainter::Antialiasing);
@@ -67,6 +72,10 @@ public:
         };
         p->setPen(on ? c.selectedInk : c.fg);
         line(theme::body(14, QFont::DemiBold), {in.left(), in.top(), in.width(), 20}, i.data().toString());
+        if (const int rating = i.data(ProgramModel::Rating).toInt()) {
+            mark::paintStars(*p, {in.right() + 1 - mark::kStars.width(), in.top() + 24}, rating, c);
+            in.setRight(in.right() - mark::kStars.width() - 8);
+        }
         line(theme::body(12), {in.left(), in.top() + 20, in.width(), 18}, i.data(Qt::ToolTipRole).toString());
         p->restore();
     }

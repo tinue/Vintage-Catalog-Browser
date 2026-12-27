@@ -167,8 +167,8 @@ def main():
         for error in broken:
             message = error.message[:200]
             if error.validator == "oneOf":
-                message = ("a program has requires and load, or variants; with variants, load, presets, tested and "
-                           "known-problem stand in them" if len(error.path) == 2 else f"no such step: {error.instance}")
+                message = ("a program has requires and load, or variants; with variants, load, presets, tested, "
+                           "known-problem, launched and work stand in them" if len(error.path) == 2 else f"no such step: {error.instance}")
             print(f"error: {'/'.join(map(str, error.path)) or 'file'}: {message}")
         sys.exit(1)
     check = Check(catalog)

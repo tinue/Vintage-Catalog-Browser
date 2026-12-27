@@ -1,6 +1,6 @@
 # Program catalog format
 
-> **Draft 4, 2026-12-27.** Open points: §9.
+> **Draft 5, 2026-12-27.** Open points: §9.
 
 A program catalog describes a collection of programs for Sharp pocket computers, so that software can browse it and
 load a program from it. It consists of:
@@ -11,7 +11,8 @@ load a program from it. It consists of:
 
 There can be any number of catalogs. One may hold programs for all machines: software that reads it filters by
 machine (§3.2). Public and private programs go into separate catalogs: a published catalog holds only programs that
-may be passed on, so an entry needs no mark for it.
+may be passed on, so an entry needs no mark for it. The owner's own marks (§3.3) are removed before a catalog is
+published.
 
 [catalog.schema.json](catalog.schema.json) is the formal grammar. `check_catalog.py <file>` checks the grammar and
 the rules below that need the files; `--uncatalogued` also lists programs and PDF files that no entry names.
@@ -64,6 +65,9 @@ it (§6.1). The name of a program stays as its author wrote it.
 | `presets` | no | List of Calc-U presets that are known to work, at most one for each machine family. With the emulator as the target, software may load the one for its machine in place of `load` |
 | `tested` | no | `emulator`, `hardware` or both: it was started there with these `load` steps, on at least one of its machines |
 | `known-problem` | no | One line |
+| `rating` | no | The owner's rating, a whole number from `1` to `5` (§3.3) |
+| `launched` | no | How many times software has launched it (§3.3) |
+| `work` | no | How far the owner's work on the entry is (§3.3) |
 
 ### 3.1 Variants
 
@@ -85,7 +89,9 @@ plotter.
 | `tagline` | Optional: what is special about this variant. Shown beside the program's `tagline` |
 | `details`, `screenshots`, `outputs`, `instructions`, `documents` | Add to the program's |
 | `authors`, `language`, `source`, `rights`, `requires`, `optional` | Replace the program's as a whole |
-| `presets`, `tested`, `known-problem` | The variant's own; with `variants`, the program has none |
+| `presets`, `tested`, `known-problem`, `launched`, `work` | The variant's own; with `variants`, the program has none |
+
+`rating` belongs to the program; a variant has none.
 
 So whatever holds for all variants stands once, in the program. Variants may name the same picture or instructions.
 
@@ -134,6 +140,61 @@ So whatever holds for all variants stands once, in the program. Variants may nam
   first of these pictures stands for the program. Of several variants the first whose `requires` the user's hardware
   meets is the default; the others are offered.
 - **Without a machine** all variants are shown, each under its `name` with its machines, pictures and instructions.
+
+### 3.3 The owner's marks: `rating`, `launched` and `work`
+
+These keys say what the owner of the catalog thinks of a program and has done with it. They are personal, unlike
+`tested` and `known-problem`, which are facts for every reader.
+
+```yaml
+    rating: 5
+    launched: 12
+    work:
+      launch: ok
+      program: fixed
+      documentation: todo
+      pictures: ok
+      note: Explain the scoring
+```
+
+**`rating`** is a whole number from 1 to 5, shown as stars. Without the key the program is not rated, which is not a low
+rating. Software shows the programs with 5 as the category *Favorites*. It is derived: `categories` does not list it,
+and each program stays in its own category too.
+
+**`launched`** goes up by one each time the user launches the variant from the software and the emulator accepts it.
+Without the key it is 0. The list shows the sum of a program's variants.
+
+**`work`** has at least one of these keys:
+
+| Key | Value |
+|---|---|
+| `launch` | State: do `requires`, `load` and the steps by hand start it correctly? |
+| `program` | State: does the program itself work? |
+| `documentation` | State: are the catalog's text, the instructions and the documents right and sufficient? |
+| `pictures` | State: are the screenshots and outputs there, and good? |
+| `note` | One line: what is still to do |
+
+| State | Meaning | Usually followed by |
+|---|---|---|
+| no key | Not checked yet | `ok`, `todo` |
+| `ok` | Checked, nothing had to be done | |
+| `todo` | Needs work | `fixed`, `given-up` |
+| `fixed` | Needed work, which is done | |
+| `given-up` | Can't be repaired | |
+
+Every change of state is allowed, for example from `fixed` back to `todo`.
+
+The **overall status** is derived and not stored. It covers the four parts of all variants of a program; the first line that
+applies counts:
+
+1. **To do:** a part is `todo`.
+2. **New:** no part has a state.
+3. **Done:** every part is `ok`, `fixed` or `given-up`.
+4. **Started:** everything else.
+
+**Writing.** Software may change these three keys and nothing else in a catalog. It reads the file again before each change,
+and leaves every other line as it is, comments, order and line ends included. If it can't write the file, the program
+can still be launched; the launch is then not counted.
 
 ## 4. Hardware: `requires` and `optional`
 

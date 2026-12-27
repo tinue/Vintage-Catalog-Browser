@@ -26,7 +26,7 @@ static bool found(const Program& p, const QString& search) {
 
 bool Filter::passes(const Program& p, Skip skip) const {
     const auto any = [&](auto&& test) { return std::any_of(p.variants.begin(), p.variants.end(), test); };
-    if (skip != Category && !category.isEmpty() && p.category != category) return false;
+    if (skip != Category && !category.isEmpty() && (category == kFavorites ? p.rating < 5 : p.category != category)) return false;
     if (skip != Machine && !machine.isEmpty() && !any([&](const Variant& v) { return v.runsOn(machine); })) return false;
     if (kind != Any && !any([&](const Variant& v) {
             return std::any_of(v.load.begin(), v.load.end(), [&](const Step& s) {
@@ -39,6 +39,9 @@ bool Filter::passes(const Program& p, Skip skip) const {
     if (pictures && !any([&](const Variant& v) { return !p.pictures(v).isEmpty(); })) return false;
     if (help && !any([&](const Variant& v) { return !p.instructionsOf(v).isEmpty() || !p.papers(v).isEmpty(); })) return false;
     if (sound && !any([](const Variant& v) { return v.knownProblem.isEmpty(); })) return false;
+    if (neverLaunched && p.launched()) return false;
+    if (rating == kNotRated ? p.rating > 0 : p.rating < rating) return false;
+    if (status && p.status() != *status) return false;
     return found(p, search);
 }
 
@@ -56,7 +59,10 @@ QList<const Program*> Filter::apply(const Catalog& c) const {
 QHash<QString, int> Filter::perCategory(const Catalog& c) const {
     QHash<QString, int> n;
     for (const Program& p : c.programs)
-        if (passes(p, Category)) ++n[p.category], ++n[QString()];
+        if (passes(p, Category)) {
+            ++n[p.category], ++n[QString()];
+            if (p.rating == 5) ++n[kFavorites];
+        }
     return n;
 }
 

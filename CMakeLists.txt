@@ -26,6 +26,7 @@ add_library(catalog STATIC
   src/Catalog.cpp   src/Catalog.hpp    # the file, read
   src/Filter.cpp    src/Filter.hpp     # which programs are shown
   src/Listing.cpp   src/Listing.hpp    # a BASIC listing
+  src/Marks.cpp     src/Marks.hpp      # the owner's marks, written into the file
   src/Paths.cpp     src/Paths.hpp      # a path as the user sees it
   src/Preset.cpp    src/Preset.hpp)    # what Calc-U-1600 is given
 target_include_directories(catalog PUBLIC src)

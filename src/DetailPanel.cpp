@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGridLayout>
+#include <QLineEdit>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStackedWidget>
@@ -52,7 +53,14 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     names->addWidget(tagline_);
     back_ = button("Back to catalog");
     top->addLayout(names, 1);
-    top->addWidget(back_, 0, Qt::AlignTop);
+    stars_ = new Stars;
+    auto* right = new QVBoxLayout;
+    right->setSpacing(3);
+    right->addWidget(back_, 0, Qt::AlignRight);
+    right->addWidget(stars_, 0, Qt::AlignRight);
+    right->addStretch();
+    top->addSpacing(12);
+    top->addLayout(right);
     v->addLayout(top);
     warning_ = label("warning", theme::body(13));
     v->addSpacing(8);
@@ -97,6 +105,20 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     for (QWidget* w : std::initializer_list<QWidget*>{about_, help, source_, manual_}) pages_->addWidget(w);
     v->addWidget(pages_, 1);
 
+    alert_ = new QWidget;
+    auto* alertBox = new QVBoxLayout(alert_);
+    alertBox->setContentsMargins(0, 0, 0, 10);
+    auto* frame = new QFrame;
+    frame->setObjectName("alert");
+    alertBox->addWidget(frame);
+    auto* alertRow = new QHBoxLayout(frame);
+    alertRow->setContentsMargins(10, 6, 10, 6);
+    unsaved_ = label("", theme::body(13));
+    auto* again = button("Try again");
+    alertRow->addWidget(unsaved_, 1);
+    alertRow->addWidget(again);
+    alert_->hide();
+    v->addWidget(alert_);
     v->addWidget(rule());
     v->addSpacing(12);
     line_ = label("lcd", theme::mono(13));
@@ -125,24 +147,54 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
         box->setAccessibleName(title);
         box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
         box->setMinimumContentsLength(6);
+        box->setMinimumWidth(84);   // the smallest reader has two of them
         f->addWidget(box);
         return w;
     };
     editionBox_ = field("Edition", edition_);
     bottom->addWidget(editionBox_, 3, Qt::AlignBottom);
-    bottom->addWidget(field("Run on", runOn_), 2, Qt::AlignBottom);
+    bottom->addWidget(field("Run on", runOn_), 3, Qt::AlignBottom);
     go_ = button("Launch", "primary");
-    go_->setMinimumWidth(QFontMetrics(go_->font()).horizontalAdvance("START AGAIN") + 32);   // also beside two boxes
+    go_->setMinimumWidth(QFontMetrics(go_->font()).horizontalAdvance("START AGAIN") + 48);   // also beside two boxes
     bottom->addWidget(go_, 4, Qt::AlignBottom);
     v->addLayout(bottom);
     hint_ = label("small", theme::body(12));
     v->addSpacing(8);
     v->addWidget(hint_);
+    v->addSpacing(10);
+    parts_ = new PartsRow;
+    v->addWidget(parts_);
+    auto* last = new QHBoxLayout;
+    last->setSpacing(10);
+    note_ = new QLineEdit;
+    note_->setAccessibleName("Note");
+    note_->setTextMargins(4, 0, 0, 0);
+    note_->setMinimumHeight(26);
+    count_ = label("small", theme::body(12));
+    count_->setWordWrap(false);
+    last->addWidget(note_, 1);
+    last->addWidget(count_);
+    v->addSpacing(6);
+    v->addLayout(last);
 
     for (QLabel* l : {name_, tagline_, warning_, hint_}) l->setTextInteractionFlags(Qt::TextSelectableByMouse);
     connect(back_, &QPushButton::clicked, this, &DetailPanel::back);
     connect(go_, &QPushButton::clicked, this, &DetailPanel::launched);
+    connect(again, &QPushButton::clicked, this, &DetailPanel::retried);
+    connect(stars_, &Stars::rated, this, [this](int n) {
+        auto c = change(marks::Change::Rating);
+        c.stars = n;
+        emit marked(c);
+    });
+    connect(parts_, &PartsRow::changed, this, [this](Work::Part p, Work::State s) {
+        auto c = change(marks::Change::State);
+        c.part = p;
+        c.state = s;
+        emit marked(c);
+    });
+    connect(note_, &QLineEdit::editingFinished, this, &DetailPanel::commitNote);
     connect(edition_, &QComboBox::activated, this, [this] {
+        commitNote();
         variant_ = edition_->currentData().toInt();
         showVariant();
     });
@@ -157,6 +209,10 @@ QString DetailPanel::machine() const { return runOn_->currentText(); }
 
 void DetailPanel::show(const Program* p, const QString& machine) {
     const bool other = p != program_;
+    if (p && !other && machine == filterMachine_) {   // only the list around it has changed
+        setVisible(true);
+        return showMarks();
+    }
     program_ = p;
     filterMachine_ = machine;
     setVisible(p);
@@ -215,6 +271,44 @@ void DetailPanel::showVariant() {
 
     setTab(tab_);
     showLaunch();
+    note_->setModified(false);
+    showMarks();
+}
+
+marks::Change DetailPanel::change(marks::Change::What what) const {
+    marks::Change c;
+    c.what = what;
+    c.program = program_->id;
+    if (what != marks::Change::Rating) c.variant = variant().id;
+    return c;
+}
+
+void DetailPanel::showMarks() {
+    if (!program_) return;
+    const Variant& v = variant();
+    stars_->setRating(program_->rating);
+    parts_->show(v.work);
+    count_->setText(!v.launched       ? "Never launched"
+                    : v.launched == 1 ? "Launched once"
+                    : v.launched == 2 ? "Launched twice"
+                                      : QString("Launched %1 times").arg(v.launched));
+    if (note_->isModified()) return;   // being typed
+    noteOf_ = change(marks::Change::Note);
+    note_->setPlaceholderText(program_->single() ? "Note: what is still to do" : "Note for " + v.name);
+    if (note_->text() != v.work.note) note_->setText(v.work.note);
+}
+
+void DetailPanel::commitNote() {
+    if (!program_ || !note_->isModified()) return;
+    note_->setModified(false);
+    auto c = noteOf_;
+    c.note = marks::line(note_->text());
+    emit marked(c);
+}
+
+void DetailPanel::setUnsaved(const QString& what, const QString& why) {
+    alert_->setVisible(!why.isEmpty());
+    unsaved_->setText("<b>" + what + " not saved.</b> " + why.toHtmlEscaped() + " Launching still works.");
 }
 
 void DetailPanel::setTab(Tab t) {
@@ -226,11 +320,17 @@ void DetailPanel::setTab(Tab t) {
 }
 
 void DetailPanel::setReader(bool on) {
+    commitNote();
     reader_ = on;
     back_->setVisible(on);
+    stars_->setBrief(on);
     tabs_[About]->setVisible(!on);
     tab_ = on ? Instructions : About;
     if (program_) showVariant();
+}
+
+void DetailPanel::takeFocus() {
+    text_->setFocus();
 }
 
 void DetailPanel::setEmulator(bool installed, bool running) {
@@ -321,6 +421,7 @@ void DetailPanel::fillAbout() {
             auto* c = new EditionCard(x.name, x.tagline, x.needs.machines.size() > 1 || needs.isEmpty() ? x.needs.machines.join(", ") : needs.join(", "));
             c->setChecked(i == variant_);
             connect(c, &QAbstractButton::clicked, this, [this, i] {
+                commitNote();
                 const int at = about_->verticalScrollBar()->value();
                 variant_ = i;
                 showVariant();

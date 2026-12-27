@@ -5,7 +5,9 @@
 #include <QFileInfo>
 #include <QSet>
 #include <algorithm>
+#include <climits>
 
+#include "Marks.hpp"
 #include "../vendor/Yaml.hpp"
 
 using calcu::formats::YamlNode;
@@ -42,6 +44,20 @@ QStringList Program::instructionsOf(const Variant& v) const {
     s.removeAll(QString());
     s.removeDuplicates();
     return s;
+}
+
+Program::Status Program::status() const {
+    int open = 0, checked = 0;
+    for (const Variant& v : variants)
+        for (const Work::State s : v.work.parts) {
+            if (s == Work::Todo) return Todo;
+            ++(s == Work::Unchecked ? open : checked);
+        }
+    return !checked ? New : !open ? Done : Started;
+}
+
+bool Program::launched() const {
+    return std::any_of(variants.begin(), variants.end(), [](const Variant& v) { return v.launched > 0; });
 }
 
 namespace {
@@ -226,12 +242,28 @@ void replaceable(Keys& k, Variant& v) {
     if (const YamlNode* n = k.find("optional")) v.optional = hardware(*n, "optional");
 }
 
+Work work(const YamlNode& node) {
+    Keys k(node, "work");
+    Work w;
+    for (int i = 0; i < Work::kParts; ++i)
+        if (const YamlNode* n = k.find(marks::kParts[i])) {
+            const qsizetype s = marks::kStates.indexOf(Keys::string(*n, marks::kParts[i]));
+            if (s < 0) refuse(*n, QString("\"%1\" is none of %2").arg(marks::kParts[i], marks::kStates.join(", ")));
+            w.parts[i] = Work::State(s + 1);
+        }
+    w.note = k.text("note");
+    k.done();
+    return w;
+}
+
 // The keys that belong to what is loaded.
 void loadable(Keys& k, Variant& v) {
     v.load = steps(k);
     v.presets = k.list("presets");
     v.tested = k.list("tested");
     v.knownProblem = k.text("known-problem");
+    v.launched = int(qMin<qint64>(k.number("launched").value_or(0), INT_MAX));
+    if (const YamlNode* n = k.find("work")) v.work = work(*n);
 }
 
 Program program(const YamlNode& node) {
@@ -248,6 +280,11 @@ Program program(const YamlNode& node) {
     p.instructions = k.text("instructions");
     p.documents = documents(k);
     p.category = k.needText("category");
+    if (const YamlNode* n = k.find("rating")) {
+        const qint64 stars = Keys::integer(*n, "rating");
+        if (stars < 1 || stars > 5) refuse(*n, "\"rating\" is not a number from 1 to 5");
+        p.rating = int(stars);
+    }
     Variant common;
     replaceable(k, common);
     if (const YamlNode* n = k.find("variants")) {
