@@ -35,6 +35,7 @@ public:
             return;
         }
         QPointer<MacEmulator> self(this);
+        const QString file = preset;   // a block would keep the reference only, and it runs later
         [NSWorkspace.sharedWorkspace openURLs:@[ [NSURL fileURLWithPath:preset.toNSString()] ]
                          withApplicationAtURL:app
                                 configuration:[NSWorkspaceOpenConfiguration configuration]
@@ -43,7 +44,7 @@ public:
             const bool went = !error;
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (!self) return;
-                if (went) emit self->opened(preset);
+                if (went) emit self->opened(file);
                 else emit self->failed(why);
             });
         }];
