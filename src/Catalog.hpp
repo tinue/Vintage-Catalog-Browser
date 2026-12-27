@@ -67,6 +67,8 @@ struct Variant {
     QList<Picture> screenshots, outputs;
     QList<Document> documents;
     QStringList authors, language;
+    QString version;              // as its author wrote it: "1.10"
+    int year = 0;                 // of this version; 0: not known
     QString homepage, download;   // web addresses
     QString source, rights;       // `source`: a web address or words
     Hardware needs, optional;

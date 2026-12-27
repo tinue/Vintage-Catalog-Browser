@@ -10,7 +10,7 @@ import sys
 
 import yaml
 
-REPLACED = ("authors", "language", "homepage", "download", "source", "rights", "requires", "optional")
+REPLACED = ("authors", "version", "year", "language", "homepage", "download", "source", "rights", "requires", "optional")
 LISTS = ("screenshots", "outputs", "documents", "authors", "language", "presets", "files", "tested")
 HARDWARE = {"machines": [], "ram": 0, "slot-1-ram": 0, "slot-2-ram": 0, "slot-1": [], "slot-2": [], "printer": [],
             "interface": [], "disk-drive": [], "other": ""}
@@ -19,7 +19,7 @@ HARDWARE = {"machines": [], "ram": 0, "slot-1-ram": 0, "slot-2-ram": 0, "slot-1"
 def value(entry, key):
     if key in ("requires", "optional"):
         return HARDWARE | entry.get(key, {})
-    found = entry.get(key, [] if key in LISTS else "")
+    found = entry.get(key, [] if key in LISTS else 0 if key == "year" else "")
     if key == "documents":
         return [{"language": []} | d for d in found]
     return found.rstrip("\n") if isinstance(found, str) else found

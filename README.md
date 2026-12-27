@@ -39,7 +39,7 @@ preset file.
 
 ## Authors and links
 
-**About** names the authors and where a program is from, as far as the catalog knows it. *Homepage*, *Download* and *From*
+**About** names the authors, the version, the year in which it came out and where a program is from, as far as the catalog knows it. *Homepage*, *Download* and *From*
 open in your web browser when you click them. A program that was copied out of a post or typed in from a magazine has no
 *Download*; *From* then links to the post or names the magazine.
 

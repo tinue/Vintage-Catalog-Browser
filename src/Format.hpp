@@ -12,7 +12,7 @@ namespace format {
 // The keys of a program and of a variant, in the order in which new ones are put into an entry.
 extern const QList<QByteArray> kEntry;
 // Those that a variant replaces as a whole.
-inline constexpr const char* kReplaced[] = {"authors", "language", "homepage", "download", "source", "rights", "requires", "optional"};
+inline constexpr const char* kReplaced[] = {"authors", "version", "year", "language", "homepage", "download", "source", "rights", "requires", "optional"};
 
 // ── `requires` and `optional` ─────────────────────────────────────────────
 struct HardwareKey {
@@ -45,6 +45,7 @@ std::optional<Work::State> stateOf(const QString& name);
 
 // ── Other values ──────────────────────────────────────────────────────────
 bool isId(const QString& s);
+inline bool isYear(qint64 n) { return n >= 1000 && n <= 9999; }
 inline constexpr int kTagline = 80;   // characters
 inline constexpr const char* kTested[] = {"emulator", "hardware"};
 extern const QStringList kPapers;     // the suffixes of files that `documents` may name

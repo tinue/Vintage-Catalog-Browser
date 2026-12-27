@@ -199,6 +199,8 @@ protected:
         facts->add("Type", !v.hasProgram() ? "Preset only" : types.join(", "));
         facts->add("Category", place_.catalog->heading(p.category));
         facts->add("Author", v.authors.join(", "));
+        facts->add("Version", v.version);
+        facts->add("Year", v.year ? QString::number(v.year) : QString());
         facts->add("Language", text::languages(v.language, ", "));
         facts->add(files.size() > 1 ? "Files" : "File", files.join("; "));
         facts->addSource("Homepage", v.homepage);

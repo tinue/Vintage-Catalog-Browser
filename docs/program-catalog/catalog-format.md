@@ -57,6 +57,8 @@ it (§6.1). The name of a program stays as its author wrote it.
 | `documents` | no | The program's own manual and other papers, usually PDF (§6.1) |
 | `category` | yes | A category ID |
 | `authors` | no | List of names (§3.5) |
+| `version` | no | The version, as its author wrote it: `"1.10"` (§3.5) |
+| `year` | no | The year in which this version came out: `1993` (§3.5) |
 | `language` | no | Languages the program speaks: `[de]` |
 | `homepage` | no | Web address of the program's own page, often its GitHub repository (§3.5) |
 | `download` | no | Web address where a reader can get the program (§3.5) |
@@ -91,7 +93,7 @@ plotter.
 | `id`, `name`, `load` | Required, the variant's own. `id` is unique within the program |
 | `tagline` | Optional: what is special about this variant. Shown beside the program's `tagline` |
 | `details`, `screenshots`, `outputs`, `instructions`, `documents` | Add to the program's |
-| `authors`, `language`, `homepage`, `download`, `source`, `rights`, `requires`, `optional` | Replace the program's as a whole |
+| `authors`, `version`, `year`, `language`, `homepage`, `download`, `source`, `rights`, `requires`, `optional` | Replace the program's, each key as a whole |
 | `presets`, `files`, `tested`, `known-problem`, `work` | The variant's own; with `variants`, the program has none |
 
 `rating` belongs to the program; a variant has none.
@@ -216,8 +218,14 @@ All of these keys are optional. For many old programs only the author is known, 
 `homepage` and `download` are web addresses: `https://…` or `http://…`. Software shows them, and a `source` that is a web
 address, as links that open in the web browser. It downloads nothing itself.
 
+`version` is a text and stands in quotes: without them YAML makes `1.1` of `1.10`. The word "Version" does not belong to it.
+`year` is the year in which this very version was released or published, for a listing the year of the magazine or book. It
+is never guessed. Software that began in 1992 and whose version is of 2026 has `year: 2026`; `details` can tell the rest.
+
 ```yaml
     authors: [Ann Example]
+    version: "1.10"
+    year: 2026
     homepage: https://github.com/example/snake
     download: https://github.com/example/snake/releases
 ```

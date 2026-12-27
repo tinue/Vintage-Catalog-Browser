@@ -21,6 +21,7 @@
     "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
     "line": {"type": "string", "minLength": 1, "pattern": "^[^\\n]*$"},
     "text": {"type": "string", "minLength": 1},
+    "year": {"type": "integer", "minimum": 1000, "maximum": 9999},
     "url": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s/]+\\.\\S+$"},
     "path": {"type": "string", "minLength": 1, "pattern": "^[^\\\\]+$"},
     "address": {"type": "integer", "minimum": 0, "maximum": 16777215},
@@ -48,6 +49,8 @@
         "documents": {"$ref": "#/$defs/documents"},
         "category": {"$ref": "#/$defs/id"},
         "authors": {"$ref": "#/$defs/names"},
+        "version": {"$ref": "#/$defs/line"},
+        "year": {"$ref": "#/$defs/year"},
         "language": {"$ref": "#/$defs/language"},
         "homepage": {"$ref": "#/$defs/url"},
         "download": {"$ref": "#/$defs/url"},
@@ -93,6 +96,8 @@
               "authors": {
                 "$ref": "#/$defs/names"
               },
+              "version": {"$ref": "#/$defs/line"},
+              "year": {"$ref": "#/$defs/year"},
               "language": {
                 "$ref": "#/$defs/language"
               },

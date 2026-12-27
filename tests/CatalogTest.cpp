@@ -142,6 +142,26 @@ private slots:
         }
         QCOMPARE(c.id, "test");
     }
+    void versionAndYear() {
+        Catalog m;
+        QString error;
+        QByteArray t = Fixture::text();
+        t.replace("    language: [de]\n", "    version: \"1.10\"\n    year: 1986\n    language: [de]\n");
+        t.replace("        name: Big\n", "        name: Big\n        year: 1993\n");
+        QVERIFY2(Catalog::parse(t, fx.file(), &m, &error), qPrintable(error));
+        const auto& v = m.find("disk")->variants;
+        QCOMPARE(v[0].version, "1.10");
+        QCOMPARE(v[0].year, 1986);
+        QCOMPARE(v[1].version, "1.10");   // the program's
+        QCOMPARE(v[1].year, 1993);
+        QCOMPARE(v[1].own, QStringList({"year", "requires"}));
+        QCOMPARE(m.find("snake")->variants[0].year, 0);
+        Filter f;
+        f.search = "1993";
+        QCOMPARE(ids(m, f), QStringList({"disk"}));
+        for (const char* bad : {"year: 93", "year: 19930", "year: early", "year: 1993-05"})
+            QVERIFY2(!Catalog::parse(Fixture::text().replace("    language: [de]\n", QByteArray("    ") + bad + '\n'), fx.file(), &m, &error), bad);
+    }
     void countsLaunches() {
         const QString file = fx.at("folder/of its own/settings.ini");
         {

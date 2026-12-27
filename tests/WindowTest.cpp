@@ -336,6 +336,25 @@ private slots:
         QVERIFY(says(">github.com</a>"));
         QVERIFY(says("A magazine, page 25"));
     }
+    void editsVersionAndYear() {
+        w->select("snake");
+        button("Edit")->click();
+        field("Version")->setText("1.10");
+        field("Year")->setText("93");
+        button("Save")->click();
+        QVERIFY(says("A year with four digits."));
+        QCOMPARE(onDisk(), Fixture::text());
+        field("Year")->setText("1993");
+        button("Save")->click();
+        QVERIFY(!w->detail()->form());
+        QCOMPARE(onDisk(), Fixture::text().replace("    authors: [Ann]\n", "    authors: [Ann]\n    version: '1.10'\n    year: 1993\n"));
+        QTRY_VERIFY(says("1.10") && says("1993"));
+        button("Edit")->click();
+        field("Version")->clear();
+        field("Year")->clear();
+        button("Save")->click();
+        QCOMPARE(onDisk(), Fixture::text());
+    }
     void editsAnEdition() {
         w->select("disk");
         chooseEdition("Big");

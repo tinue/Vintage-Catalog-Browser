@@ -250,6 +250,12 @@ QString webAddress(Keys& k, const char* key) {
 // The keys a variant replaces as a whole, and which of them are there.
 void replaceable(Keys& k, Variant& v) {
     if (const QStringList l = k.list("authors"); !l.isEmpty()) v.authors = l;
+    if (const QString s = k.text("version"); !s.isEmpty()) v.version = s;
+    if (const YamlNode* n = k.find("year")) {
+        const qint64 year = Keys::integer(*n, "year");
+        if (!format::isYear(year)) refuse(*n, "\"year\" is not a year with four digits");
+        v.year = int(year);
+    }
     if (const QStringList l = k.list("language"); !l.isEmpty()) v.language = l;
     if (const QString s = webAddress(k, "homepage"); !s.isEmpty()) v.homepage = s;
     if (const QString s = webAddress(k, "download"); !s.isEmpty()) v.download = s;
@@ -294,6 +300,8 @@ QString searched(const Program& p) {
     for (const Variant& v : p.variants) {
         all += v.name;
         all += v.authors;
+        all += v.version;
+        if (v.year) all += QString::number(v.year);
         for (const Step& s : v.load)
             if (s.isFile()) all += paths::name(s.text);
     }

@@ -88,6 +88,10 @@ public:
         const auto either = [&](const char* key) { return owner(key).isEmpty() ? all : only; };
         authors_ = add(either("authors"), "Authors", v.authors.join(", "));
         authors_->setPlaceholder("Names, with commas");
+        version_ = add(either("version"), "Version", v.version);
+        version_->setPlaceholder("1.0");
+        year_ = add(either("year"), "Year", yearOf(v));
+        year_->setPlaceholder("In which this version came out");
         language_ = add(either("language"), "Language", text::languages(v.language, ", "));
         language_->setPlaceholder("English, German");
         homepage_ = add(either("homepage"), "Homepage", v.homepage);
@@ -132,6 +136,9 @@ public:
             prose(editionDetails_, v.details, own, "details");
         }
         if (authors_->text() != v.authors.join(", ")) r.changes += change(owner("authors"), "authors", edits::list(edits::split(authors_->text())));
+        line(version_, v.version, owner("version"), "version");
+        if (const QString s = year_->text().trimmed(); s != yearOf(v))
+            r.changes += change(owner("year"), "year", s.isEmpty() ? edits::Value() : edits::number(s.toInt()));
         if (language_->text() != text::languages(v.language, ", "))
             r.changes += change(owner("language"), "language", edits::list(languageCodes(language_->text())));
         line(homepage_, v.homepage, owner("homepage"), "homepage");
@@ -160,7 +167,7 @@ public:
 protected:
     QStringList state() const override {
         QStringList s{category_->currentData().toString()};
-        for (const Field* f : {name_, tagline_, abstract_, details_, editionName_, editionTagline_, editionDetails_, authors_, language_, homepage_, download_, source_, rights_, problem_})
+        for (const Field* f : {name_, tagline_, abstract_, details_, editionName_, editionTagline_, editionDetails_, authors_, version_, year_, language_, homepage_, download_, source_, rights_, problem_})
             s += f ? f->text() : QString();
         const QStringList files = pictureFiles();
         for (qsizetype i = 0; i < shots_.size(); ++i) s += {files[i], shots_[i].caption, shots_[i].variant};
@@ -186,6 +193,10 @@ protected:
             ok &= editionTagline_->tell(editionTagline_->text() == edition().tagline ? "" : wrongTagline(editionTagline_->text(), false));
         }
         ok &= language_->tell(language_->text() == text::languages(edition().language, ", ") ? "" : wrongLanguages(language_->text()));
+        const QString year = year_->text().trimmed();
+        bool number = false;
+        const int n = year.toInt(&number);
+        ok &= year_->tell(year.isEmpty() || (number && format::isYear(n)) ? "" : "A year with four digits.");
         for (Field* f : {homepage_, download_}) {
             const QString to = f->text().trimmed();
             ok &= f->tell(to.isEmpty() || format::isUrl(to) ? "" : "A web address, starting with https://");
@@ -200,6 +211,8 @@ protected:
     }
 
 private:
+    static QString yearOf(const Variant& v) { return v.year ? QString::number(v.year) : QString(); }
+
     // ── Screenshots ──
     struct Shot {
         QString file, caption, variant;
@@ -375,7 +388,7 @@ private:
     void count() { tagline_->setHint(QString("%1 of %2 characters").arg(edits::line(tagline_->text()).size()).arg(format::kTagline)); }
 
     Field *name_, *tagline_, *abstract_, *details_, *editionName_ = nullptr, *editionTagline_ = nullptr, *editionDetails_ = nullptr;
-    Field *authors_, *language_, *homepage_, *download_, *source_, *rights_, *problem_;
+    Field *authors_, *version_, *year_, *language_, *homepage_, *download_, *source_, *rights_, *problem_;
     QComboBox* category_;
 };
 
