@@ -570,12 +570,23 @@ void DetailPanel::showLaunch() {
                               : "Starts Calc-U-1600 in its own window." + then);
 }
 
+// Text in lines of a readable length. A layout asks for its height in the whole width of the page; told that, the page
+// would be too low, and its pictures would be cut off.
+class Paragraphs : public QLabel {
+public:
+    explicit Paragraphs(const QString& text) : QLabel(text) {
+        setFont(theme::body(14));
+        setWordWrap(true);
+        setMaximumWidth(kTextWidth);
+    }
+    int heightForWidth(int w) const override { return QLabel::heightForWidth(qMin(w, kTextWidth)); }
+};
+
 static QLabel* paragraphs(const QString& markdown) {
-    QLabel* l = label("", theme::body(14), markdown);
+    QLabel* l = new Paragraphs(markdown);
     l->setTextFormat(Qt::MarkdownText);
     l->setTextInteractionFlags(Qt::TextBrowserInteraction);
     l->setOpenExternalLinks(true);
-    l->setMaximumWidth(kTextWidth);
     return l;
 }
 

@@ -285,6 +285,26 @@ private slots:
         // Characters every 6 dots: 23 x 6 + 5 dots across, and the border
         QCOMPARE(pictures::displaySize(*two.glass, 151 * 8, 1).width(), 151.0 * 8);
     }
+    // A display is as high as it has to be, however wide the window is and whatever else is on the page.
+    void showsWholeDisplays() {
+        QImage i(624, 128, QImage::Format_RGB32);
+        i.fill(0xe1e1e1);
+        i.setPixel(0, 0, 0);
+        i.save(fx->at("two.png"));
+        fx->write("test.catalog.yaml", Fixture::text().replace("      - { file: snake.png, caption: The title }\n",
+            "      - { file: snake.png, caption: The title }\n      - { file: two.png, caption: Another }\n")
+            .replace("      Second paragraph.\n", ("      " + QByteArray("Many words. ").repeated(18) + "\n\n").repeated(14)));
+        QString error;
+        QVERIFY2(w->open(fx->file(), &error), qPrintable(error));
+        w->select("snake");
+        for (const QSize size : {QSize(1700, 1000), QSize(1700, 700), QSize(1360, 880), w->minimumSize()}) {
+            w->resize(size);
+            QTest::qWait(50);
+            const auto all = w->detail()->findChildren<PictureView*>();
+            QCOMPARE(all.size(), 2);
+            for (auto* v : all) QVERIFY2(v->height() >= v->heightForWidth(v->width()), qPrintable(QString("%1 x %2, not %3 high, window %4").arg(v->width()).arg(v->height()).arg(v->heightForWidth(v->width())).arg(size.width())));
+        }
+    }
     void pastesAScreenshot() {
         w->select("snake");
         button("Edit")->click();
