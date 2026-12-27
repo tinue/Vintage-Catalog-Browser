@@ -513,6 +513,63 @@ void Dot::paintEvent(QPaintEvent*) {
     p.drawEllipse(rect());
 }
 
+FlowLayout::FlowLayout(QWidget* parent, int spacing) : QLayout(parent) {
+    setContentsMargins(0, 0, 0, 0);
+    setSpacing(spacing);
+}
+
+FlowLayout::~FlowLayout() { qDeleteAll(items_); }
+
+QSize FlowLayout::minimumSize() const {
+    QSize s;
+    for (const QLayoutItem* i : items_) s = s.expandedTo(i->minimumSize());
+    return s;
+}
+
+void FlowLayout::setGeometry(const QRect& r) {
+    QLayout::setGeometry(r);
+    arrange(r, true);
+}
+
+int FlowLayout::arrange(const QRect& r, bool move) const {
+    int x = r.x(), y = r.y(), high = 0;
+    for (QLayoutItem* i : items_) {
+        if (i->isEmpty()) continue;
+        const QSize s = i->sizeHint();
+        if (x > r.x() && x + s.width() > r.x() + r.width()) {
+            x = r.x();
+            y += high + spacing();
+            high = 0;
+        }
+        if (move) i->setGeometry({QPoint(x, y), s});
+        x += s.width() + spacing();
+        high = qMax(high, s.height());
+    }
+    return y + high - r.y();
+}
+
+QWidget* emptyState(const QString& title, const QStringList& paragraphs, const QList<QPair<QString, std::function<void()>>>& buttons) {
+    auto* w = new QWidget;
+    auto* v = new QVBoxLayout(w);
+    v->setContentsMargins(0, 12, 0, 12);
+    v->setSpacing(12);
+    QLabel* t = label("", theme::body(14, QFont::DemiBold), title);
+    t->setTextFormat(Qt::PlainText);
+    v->addWidget(t);
+    for (const QString& p : paragraphs) v->addWidget(label("", theme::body(13), p));
+    auto* row = new QHBoxLayout;
+    row->setSpacing(8);
+    for (const auto& [text, clicked] : buttons) {
+        auto* b = button(text);
+        QObject::connect(b, &QPushButton::clicked, w, clicked);
+        row->addWidget(b);
+    }
+    row->addStretch();
+    v->addLayout(row);
+    v->addStretch();
+    return w;
+}
+
 QPushButton* button(const QString& text, const char* look) {
     auto* b = new QPushButton(text);
     b->setProperty("look", look);
@@ -524,7 +581,7 @@ QPushButton* button(const QString& text, const char* look) {
         if (l == "plain") f.setWeight(QFont::DemiBold);
         b->setFont(f);
     }
-    if (l != "plain" && l != "primary") b->setCheckable(true);
+    if (l == "tab" || l == "left" || l == "right") b->setCheckable(true);
     b->setAttribute(Qt::WA_LayoutUsesWidgetRect);
     return b;
 }

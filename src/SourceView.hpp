@@ -1,13 +1,16 @@
-// The BASIC listings of a program, with their line numbers in a column of their own.
+// The files that a program is loaded from: listings and assembly sources, with their line numbers in a column of their own.
 #pragma once
 
 #include <QPlainTextEdit>
 
+#include "EditForms.hpp"
 #include "Listing.hpp"
 
 class QComboBox;
 class QLabel;
 class QLineEdit;
+class QPushButton;
+class QVBoxLayout;
 
 class ListingEdit : public QPlainTextEdit {
     Q_OBJECT
@@ -37,15 +40,29 @@ class SourceView : public QWidget {
     Q_OBJECT
 public:
     explicit SourceView(QWidget* parent = nullptr);
-    void show(const QStringList& files);
+    // `links`: with the button that names another file. `step`: whose file to show, if it is there.
+    void show(const QList<SourceFile>& files, bool links, int step = -1);
+    std::optional<SourceFile> current() const;
     ListingEdit* listing() const { return edit_; }
+    // Why the file can't be edited; empty: it can.
+    QString readOnly() const { return readOnly_; }
+
+signals:
+    void linkWanted();
+    void opened();   // another file is shown
 
 private:
-    void open(const QString& file);
+    void open();
+    void explain(const QString& title, const QStringList& paragraphs, const QString& button);
     void info();
     QComboBox* files_;
+    QList<SourceFile> all_;
+    bool links_ = false;
     QLabel *name_, *info_;
+    QPushButton* link_;
+    QWidget* why_;   // there is nothing to read
+    QVBoxLayout* whyRows_;
     QLineEdit* find_;
     ListingEdit* edit_;
-    QString about_;
+    QString about_, readOnly_;
 };

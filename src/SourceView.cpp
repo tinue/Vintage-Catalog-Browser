@@ -8,6 +8,7 @@
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPushButton>
 #include <QSignalBlocker>
 #include <QSyntaxHighlighter>
 #include <QTextBlock>
@@ -23,12 +24,14 @@ namespace {
 
 class Colouring : public QSyntaxHighlighter {
 public:
-    using QSyntaxHighlighter::QSyntaxHighlighter;
+    Colouring(QTextDocument* d, const Listing* l) : QSyntaxHighlighter(d), listing_(l) {}
 
 protected:
-    void highlightBlock(const QString& text) override {
+    void highlightBlock(const QString&) override {
         const auto& c = theme::colours();
-        for (const Listing::Part& p : Listing::parts(text)) {
+        const int line = currentBlock().blockNumber();
+        if (line >= listing_->lines.size()) return;
+        for (const Listing::Part& p : listing_->lines[line].parts) {
             QTextCharFormat f;
             switch (p.look) {
                 case Listing::Keyword:
@@ -49,6 +52,9 @@ protected:
             setFormat(p.start, p.length, f);
         }
     }
+
+private:
+    const Listing* listing_;
 };
 
 class Numbers : public QWidget {
@@ -73,7 +79,7 @@ ListingEdit::ListingEdit(QWidget* parent) : QPlainTextEdit(parent), numbers_(new
     setFrameShape(NoFrame);
     setViewportMargins(kNumbers, 0, 0, 0);
     viewport()->setMouseTracking(true);
-    new Colouring(document());
+    new Colouring(document(), &listing_);
     connect(this, &QPlainTextEdit::updateRequest, numbers_, [this](const QRect& r, int dy) {
         if (dy) numbers_->scroll(0, dy);
         else numbers_->update(0, r.y(), kNumbers, r.height());
@@ -186,47 +192,103 @@ SourceView::SourceView(QWidget* parent) : QWidget(parent) {
     name_ = label("", theme::mono(13, QFont::DemiBold));
     name_->setWordWrap(false);
     files_ = new QComboBox;
-    files_->setAccessibleName("Listing to show");
+    files_->setAccessibleName("Source to show");
     info_ = label("small", theme::body(13));
     find_ = new QLineEdit;
     find_->setPlaceholderText("Find");
-    find_->setAccessibleName("Find in the listing");
+    find_->setAccessibleName("Find in the source");
     find_->setClearButtonEnabled(true);
-    find_->setFixedWidth(130);
+    find_->setFixedWidth(110);
+    link_ = button("Change link…");
     top->addWidget(name_);
     top->addWidget(files_);
     top->addWidget(info_, 1);
     top->addWidget(find_);
+    top->addWidget(link_);
     edit_ = new ListingEdit;
+    why_ = new QWidget;
+    whyRows_ = new QVBoxLayout(why_);
+    whyRows_->setContentsMargins(0, 0, 0, 0);
     v->addLayout(top);
     v->addWidget(edit_, 1);
+    v->addWidget(why_, 1);
     connect(find_, &QLineEdit::textChanged, this, &SourceView::info);
-    connect(files_, &QComboBox::activated, this, [this] { open(files_->currentData().toString()); });
+    connect(link_, &QPushButton::clicked, this, &SourceView::linkWanted);
+    connect(files_, &QComboBox::activated, this, [this] {
+        open();
+        emit opened();
+    });
 }
 
-void SourceView::show(const QStringList& files) {
+void SourceView::show(const QList<SourceFile>& files, bool links, int step) {
+    all_ = files;
+    links_ = links;
     files_->clear();
-    for (const QString& f : files) files_->addItem(paths::name(f), f);
-    files_->setCurrentIndex(files_->count() - 1);   // the last one is what runs
+    int at = 0;
+    for (int i = 0; i < files.size(); ++i) {
+        files_->addItem(paths::name(files[i].file));
+        if (files[i].text) at = i;   // the last one is what runs
+    }
+    for (int i = 0; i < files.size(); ++i)
+        if (files[i].step == step) at = i;
+    files_->setCurrentIndex(files.isEmpty() ? -1 : at);
     files_->setVisible(files.size() > 1);
-    name_->setVisible(files.size() == 1);
     {
         const QSignalBlocker quiet(find_);
         find_->clear();
     }
-    if (!files.isEmpty()) open(files.last());
+    open();
 }
 
-void SourceView::open(const QString& file) {
-    name_->setText(paths::name(file));
-    QFile f(file);
-    if (!f.open(QIODevice::ReadOnly)) {
+std::optional<SourceFile> SourceView::current() const {
+    const int i = files_->currentIndex();
+    return i >= 0 && i < all_.size() ? std::optional(all_[i]) : std::nullopt;
+}
+
+void SourceView::explain(const QString& title, const QStringList& paragraphs, const QString& button) {
+    clearLayout(whyRows_);
+    QList<QPair<QString, std::function<void()>>> buttons;
+    if (links_) buttons.append({button, [this] { emit linkWanted(); }});
+    whyRows_->addWidget(emptyState(title, paragraphs, buttons));
+}
+
+void SourceView::open() {
+    const auto now = current();
+    const bool text = now && now->text;
+    name_->setVisible(text && all_.size() == 1);
+    for (QWidget* w : std::initializer_list<QWidget*>{find_, edit_}) w->setVisible(text);
+    link_->setVisible(text && links_);
+    info_->setVisible(now.has_value() && (text || all_.size() > 1));
+    why_->setVisible(!text);
+    about_.clear();
+    readOnly_ = "There is no text to edit. Change link… names another file";
+    edit_->show({});
+    if (!now) {
+        readOnly_ = "There is no source file";
+        explain("No source file", {"Launch only types the lines in Setup."}, "Link a file…");
+        return;
+    }
+    const QString name = paths::name(now->file);
+    name_->setText(name);
+    QFile f(now->file);
+    const bool there = f.open(QIODevice::ReadOnly);
+    if (!text) {
+        const bool basic = now->kind == Step::Basic;
+        QStringList s{QString(basic ? "Tokenized BASIC" : "Machine code") + (there ? ", " + text::size(f.size()) : ". The file is missing") +
+                      ". It has no text to edit."};
+        if (links_)
+            s += basic ? "When you have a listing, link the .bas file here. Launch then loads the listing."
+                       : "When you have disassembled it, link the .asm file here. Launch then sends the source to Calc-U-1600, and the "
+                         "binary file is no longer needed.";
+        explain(name, s, "Change link…");
+    } else if (!there) {
         about_ = "The file is missing";
-        edit_->show({});
+        readOnly_ = "The file is missing. Change link… names another one";
     } else {
         const QByteArray data = f.readAll();
-        const Listing l = Listing::read(data);
+        const Listing l = now->kind == Step::Assembly ? Listing::assembly(data) : Listing::read(data);
         about_ = text::size(data.size()) + ", " + text::count(l.lines.size(), "line", "lines") + (l.utf8 ? "" : ", not UTF-8");
+        readOnly_ = l.utf8 ? "" : "Only a UTF-8 file can be edited here";
         edit_->show(l);
     }
     info();

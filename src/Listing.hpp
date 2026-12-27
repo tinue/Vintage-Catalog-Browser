@@ -1,4 +1,4 @@
-// A BASIC listing: its lines, and what each part of a line is. Listings are UTF-8; `sde` converts them to
+// A BASIC listing or an assembly source: its lines, and what each part of a line is. Listings are UTF-8; `sde` converts them to
 // the character set of the pocket computer.
 #pragma once
 
@@ -22,5 +22,7 @@ struct Listing {
     // Whether the file is a listing and not tokenized BASIC.
     static bool is(const QByteArray& file);
     static Listing read(const QByteArray& file);
+    // An assembly source, its lines counted from 1.
+    static Listing assembly(const QByteArray& file);
     static QList<Part> parts(const QString& text);
 };

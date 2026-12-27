@@ -33,6 +33,7 @@ struct Header {
     bool there = false;
     bool starts = false;   // it starts the code once it is loaded
     int size = 0;
+    std::optional<quint32> address, start;   // PC-1600 only: where it loads and starts, with the bank
 };
 Header header(const QByteArray& file);
 

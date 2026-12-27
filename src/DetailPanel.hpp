@@ -1,8 +1,9 @@
-// One program: what it is, its instructions, listing and manual, and how it is launched. As the reader beside
-// the emulator it has no About.
+// One program: what it is, its instructions, source and manual, how it is set up, and how it is launched. In the
+// catalog each of these can be edited. As the reader beside the emulator it has neither About nor Setup.
 #pragma once
 
 #include "Catalog.hpp"
+#include "EditForms.hpp"
 #include "Marks.hpp"
 #include "Preset.hpp"
 #include "Widgets.hpp"
@@ -20,7 +21,8 @@ class SourceView;
 class DetailPanel : public Panel {
     Q_OBJECT
 public:
-    enum Tab { About, Instructions, Source, Manual };
+    enum Tab { About, Instructions, Source, Manual, Setup };
+    static constexpr int kTabs = 5;
     explicit DetailPanel(QWidget* parent = nullptr);
     void setCatalog(const Catalog* c) { catalog_ = c; program_ = nullptr; }
     // `machine`: the one of the filter, or empty.
@@ -34,6 +36,14 @@ public:
     void commitNote();                      // saves what was typed and not yet saved
     // A mark that could not be saved, and why; no reason: all is well.
     void setUnsaved(const QString& what, const QString& why = {});
+    // ── Editing: one form for the tab. The window writes what it says. ──
+    Form* form() const { return form_; }
+    void begin(Form::Kind kind);
+    void end();
+    // Before anything else is shown: changes are saved, given up, or the user stays. False: stay.
+    bool leave();
+    // What Save could not write; the form stays.
+    void setRefused(const QString& what, const QString& why);
     // A mark of the program or edition that is shown.
     marks::Change change(marks::Change::What what) const;
 
@@ -50,13 +60,19 @@ signals:
     void back();
     void marked(const marks::Change& c);   // by the user
     void retried();                        // the mark that was not saved
+    void editWanted(Form::Kind kind);
+    void saveWanted();                     // of the form
+    void editing(bool on);
 
 private:
     void showVariant();
     void showLaunch();
     void fillAbout();
     void fillInstructions();
-    QStringList listings() const;
+    void fillSetup();
+    void showButtons();
+    QString instructionsFile() const;       // as the catalog names it: the edition's, else the program's
+    QList<SourceFile> sources() const;
     const Catalog* catalog_ = nullptr;
     const Program* program_ = nullptr;
     QString filterMachine_;
@@ -69,10 +85,18 @@ private:
     QLabel *name_, *tagline_, *warning_, *line_, *hint_;
     QWidget* notes_;
     QGridLayout* noteRows_;
-    QPushButton *back_, *go_, *tabs_[4];
+    QPushButton *back_, *go_, *tabs_[kTabs], *edit_, *cancel_, *save_;
     QStackedWidget* pages_;
-    QScrollArea* about_;
-    QVBoxLayout* aboutRows_;
+    QScrollArea *about_, *setup_;
+    QVBoxLayout *aboutRows_, *setupRows_, *noHelpRows_;
+    QWidget *helpBar_, *noHelp_, *foot_;
+    QWidget* noManual_;
+    QLabel* helpFile_;
+    QString shownSource_;                   // the program and edition whose files are in the Source tab
+    Form* form_ = nullptr;
+    QString id_, editionId_;               // what was shown last, also over a new reading of the catalog
+    bool refused_ = false;                  // the alert is about the form
+    bool stale_ = false;                    // the colours have changed behind the form
     QTextBrowser* text_;
     SourceView* source_;
     ManualView* manual_;

@@ -24,11 +24,13 @@ qt_standard_project_setup()
 # ── What needs no window ──────────────────────────────────────────────────
 add_library(catalog STATIC
   src/Catalog.cpp   src/Catalog.hpp    # the file, read
+  src/Edits.cpp     src/Edits.hpp      # changes, written into the file
   src/Filter.cpp    src/Filter.hpp     # which programs are shown
   src/Listing.cpp   src/Listing.hpp    # a BASIC listing
-  src/Marks.cpp     src/Marks.hpp      # the owner's marks, written into the file
+  src/Marks.cpp     src/Marks.hpp      # the owner's marks, and how they are written
   src/Paths.cpp     src/Paths.hpp      # a path as the user sees it
-  src/Preset.cpp    src/Preset.hpp)    # what Calc-U-1600 is given
+  src/Preset.cpp    src/Preset.hpp     # what Calc-U-1600 is given
+  src/TextFile.cpp  src/TextFile.hpp)  # a listing or instructions, edited
 target_include_directories(catalog PUBLIC src)
 target_link_libraries(catalog PUBLIC Qt6::Core)
 
@@ -46,6 +48,7 @@ add_library(browser STATIC
   src/ProgramList.cpp  src/ProgramList.hpp   # the list, and the wall of displays
   src/SourceView.cpp   src/SourceView.hpp    # the listing
   src/ManualView.cpp   src/ManualView.hpp    # the documents
+  src/EditForms.cpp    src/EditForms.hpp     # a program, edited
   src/DetailPanel.cpp  src/DetailPanel.hpp   # one program, and Launch
   src/Emulator.hpp                           # Calc-U-1600
   src/MainWindow.cpp   src/MainWindow.hpp)
@@ -92,6 +95,7 @@ endif()
 enable_testing()
 qt_add_executable(CatalogTest tests/CatalogTest.cpp tests/Fixture.hpp)
 target_link_libraries(CatalogTest PRIVATE catalog Qt6::Gui Qt6::Test)
+target_compile_definitions(CatalogTest PRIVATE SCHEMA="${CMAKE_CURRENT_SOURCE_DIR}/docs/program-catalog/catalog.schema.json")
 qt_add_executable(WindowTest tests/WindowTest.cpp tests/Fixture.hpp)
 target_link_libraries(WindowTest PRIVATE browser Qt6::Test)
 foreach(t CatalogTest WindowTest)

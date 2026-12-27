@@ -273,8 +273,10 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["file", "title"],
+        "required": ["title"],
+        "oneOf": [{"required": ["file"]}, {"required": ["url"]}],
         "properties": {
+          "url": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s/]+\\.\\S+$"},
           "file": {"type": "string", "pattern": "^[^\\\\]+\\.([Pp][Dd][Ff]|[Mm][Dd]|[Tt][Xx][Tt]|[Pp][Nn][Gg]|[Jj][Pp][Ee]?[Gg])$"},
           "title": {"$ref": "#/$defs/line"},
           "language": {"$ref": "#/$defs/language"}

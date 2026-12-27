@@ -58,6 +58,31 @@ QList<Listing::Part> Listing::parts(const QString& text) {
     return all;
 }
 
+Listing Listing::assembly(const QByteArray& file) {
+    Listing l;
+    QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
+    QString text = utf8.decode(withoutMark(file));
+    l.utf8 = !utf8.hasError();
+    text.replace("\r\n", "\n").replace('\r', '\n');
+    if (text.endsWith('\n')) text.chop(1);
+    for (const QString& s : text.split('\n')) {
+        Line line{QString::number(l.lines.size() + 1), s, {}};
+        QChar quote;
+        for (qsizetype i = 0; i < s.size(); ++i) {
+            const QChar c = s[i];
+            if (!quote.isNull()) {
+                if (c == quote) quote = {};
+            } else if (c == '"' || (c == '\'' && s.indexOf('\'', i + 1) == i + 2)) quote = c;   // AF' is a register
+            else if (c == ';') {
+                line.parts.append({int(i), int(s.size() - i), Remark});
+                break;
+            }
+        }
+        l.lines.append(line);
+    }
+    return l;
+}
+
 Listing Listing::read(const QByteArray& file) {
     Listing l;
     QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);

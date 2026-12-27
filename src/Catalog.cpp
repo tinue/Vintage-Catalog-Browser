@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <climits>
 
+#include "Edits.hpp"
 #include "Marks.hpp"
 #include "../vendor/Yaml.hpp"
 
@@ -141,15 +142,16 @@ QList<Picture> pictures(Keys& k, const char* key) {
 }
 
 QList<Document> documents(Keys& k) {
-    static const QStringList allowed{"pdf", "md", "txt", "png", "jpg", "jpeg"};   // §6.1
     QList<Document> all;
     if (const YamlNode* n = k.find("documents")) {
         if (!n->isSeq()) refuse(*n, "\"documents\" is not a list");
         for (const YamlNode& i : n->seq) {
             Keys d(i, "documents");
-            Document doc{d.needText("file"), d.needText("title"), d.list("language")};
+            Document doc{d.text("file"), d.text("url"), d.needText("title"), d.list("language")};
             d.done();
-            if (!allowed.contains(QFileInfo(doc.file).suffix().toLower()))
+            if (doc.file.isEmpty() == doc.url.isEmpty()) refuse(i, "documents: \"file\" or \"url\" is expected");
+            if (!doc.url.isEmpty() && !edits::isUrl(doc.url)) refuse(i, QString("documents: \"%1\" is not a web address").arg(doc.url));
+            if (doc.url.isEmpty() && !edits::isPaper(doc.file))
                 refuse(i, QString("documents: \"%1\" is not a PDF, Markdown, text or picture file").arg(doc.file));
             all.append(doc);
         }
@@ -303,6 +305,8 @@ Program program(const YamlNode& node) {
             v.outputs = pictures(e, "outputs");
             v.instructions = e.text("instructions");
             v.documents = documents(e);
+            for (const char* key : {"authors", "language", "source", "rights", "requires", "optional"})
+                if (i.has(key)) v.own += key;
             replaceable(e, v);
             loadable(e, v);
             e.done();
@@ -385,6 +389,10 @@ bool Catalog::parse(const QByteArray& text, const QString& file, Catalog* out, Q
 QString Catalog::path(const QString& named) const {
     if (named.startsWith("~/")) return QDir::cleanPath(QDir::homePath() + named.mid(1));
     return QDir::cleanPath(QFileInfo(file).dir().absoluteFilePath(named));
+}
+
+QString Catalog::named(const QString& path) const {
+    return QFileInfo(file).dir().relativeFilePath(QDir::fromNativeSeparators(path));
 }
 
 const Program* Catalog::find(const QString& id) const {

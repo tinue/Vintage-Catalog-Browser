@@ -4,11 +4,12 @@
 #include <QAbstractButton>
 #include <QGroupBox>
 #include <QLabel>
+#include <QLayout>
 #include <QPushButton>
+#include <functional>
 
 #include "Catalog.hpp"
 
-class QLayout;
 class QMenu;
 namespace theme { struct Colours; }
 
@@ -177,7 +178,30 @@ inline constexpr QSize kStars{59, 11};
 void paintStars(QPainter& p, const QPoint& at, int rating, const theme::Colours& c);
 }  // namespace mark
 
-// A button of the design: "plain", "primary", "tab", or "left" and "right" of a pair.
+// Widgets beside each other, in as many rows as they need.
+class FlowLayout : public QLayout {
+public:
+    FlowLayout(QWidget* parent, int spacing);
+    ~FlowLayout() override;
+    void addItem(QLayoutItem* i) override { items_ += i; }
+    int count() const override { return int(items_.size()); }
+    QLayoutItem* itemAt(int i) const override { return items_.value(i); }
+    QLayoutItem* takeAt(int i) override { return i >= 0 && i < items_.size() ? items_.takeAt(i) : nullptr; }
+    bool hasHeightForWidth() const override { return true; }
+    int heightForWidth(int w) const override { return arrange({0, 0, w, 0}, false); }
+    QSize sizeHint() const override { return minimumSize(); }
+    QSize minimumSize() const override;
+    void setGeometry(const QRect& r) override;
+
+private:
+    int arrange(const QRect& r, bool move) const;   // the height
+    QList<QLayoutItem*> items_;
+};
+
+// What a tab says that has nothing to show, and what to do about it.
+QWidget* emptyState(const QString& title, const QStringList& paragraphs, const QList<QPair<QString, std::function<void()>>>& buttons);
+
+// A button of the design: "plain", "primary", "save", "square" and "bare" (a sign), "tab", or "left" and "right" of a pair.
 QPushButton* button(const QString& text, const char* look = "plain");
 // A label of a named style ("lcd", "small", "pill", "warning") that wraps.
 QLabel* label(const char* style, const QFont& font, const QString& text = {});

@@ -1,6 +1,6 @@
 # Program catalog format
 
-> **Draft 5, 2026-12-27.** Open points: §9.
+> **Draft 6, 2026-12-27.** Open points: §9.
 
 A program catalog describes a collection of programs for Sharp pocket computers, so that software can browse it and
 load a program from it. It consists of:
@@ -192,9 +192,16 @@ applies counts:
 3. **Done:** every part is `ok`, `fixed` or `given-up`.
 4. **Started:** everything else.
 
-**Writing.** Software may change these three keys and nothing else in a catalog. It reads the file again before each change,
-and leaves every other line as it is, comments, order and line ends included. If it can't write the file, the program
-can still be launched; the launch is then not counted.
+Software may change these keys at any time, as the user rates, launches and checks programs. If it can't write the file,
+the program can still be launched; the launch is then not counted.
+
+### 3.4 Writing
+
+Other keys are changed only when the user edits them and saves. For every change, software reads the file again, changes the
+keys concerned and leaves every other line as it is: comments, order and line ends included. If somebody else has changed
+the same keys meanwhile, it asks before it replaces them.
+
+A change of `load` or `requires` makes `tested` untrue, so software removes it unless the user has confirmed the test.
 
 ## 4. Hardware: `requires` and `optional`
 
@@ -261,7 +268,8 @@ the most important one first:
 
 | Key | Required | Value |
 |---|:---:|---|
-| `file` | yes | Path of a `.pdf`, `.md`, `.txt`, `.png` or `.jpg` file |
+| `file` | or `url` | Path of a `.pdf`, `.md`, `.txt`, `.png` or `.jpg` file |
+| `url` | or `file` | Web address of a manual that is not on the disk: `https://…` |
 | `title` | yes | What it is: `Manual`, `Reference card` |
 | `language` | no | Its languages: `[de]` |
 
@@ -277,7 +285,7 @@ documents:
 
 Software lists the documents with the program and opens one when the user asks for it. How is its own decision: show it
 itself, or hand it to the system's viewer (Preview on the Mac). It opens only the file types above, so a catalog from
-somebody else cannot make it start a program.
+somebody else cannot make it start a program. A `url` opens in the web browser.
 
 `instructions` and `documents` go together: the instructions are the short text to read beside the running program, the
 manual is the full one. A program that has only its manual needs no instructions; software then offers the manual in

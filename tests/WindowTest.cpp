@@ -1,17 +1,21 @@
 // The window, with a stand-in for the emulator. With CATALOG_SHOTS=<folder> and CATALOG_FILE=<catalog> it also
 // saves pictures of a real catalog in the window, to compare with the design.
+#include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
 #include <QMenu>
 #include <QLabel>
 #include <QMimeData>
 #include <QLineEdit>
+#include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTextBrowser>
 #include <QTextBlock>
 #include <QTextTable>
+#include <QTimer>
 #include <memory>
 
 #include "DetailPanel.hpp"
@@ -68,6 +72,30 @@ class WindowTest : public QObject {
         return nullptr;
     }
 
+    template <class T> T* named(const QString& name, int which = 0) const {
+        for (auto* e : w->findChildren<T*>())
+            if (e->accessibleName() == name && e->isVisible() && !which--) return e;
+        qFatal("There is no %s", qPrintable(name));
+    }
+    QLineEdit* field(const QString& name) const { return named<QLineEdit>(name); }
+    QPlainTextEdit* area(const QString& name) const { return named<QPlainTextEdit>(name); }
+    QPushButton* byName(const QString& name, int which) const { return named<QPushButton>(name, which); }
+    QCheckBox* check(const QString& text) const {
+        for (auto* b : w->findChildren<QCheckBox*>())
+            if (b->text() == text && b->isVisible()) return b;
+        qFatal("There is no %s", qPrintable(text));
+    }
+    // Presses this button of the question that comes up next.
+    void answer(const QString& with) const {
+        QTimer::singleShot(0, w.get(), [with] {
+            auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            if (!box) qFatal("No question for %s", qPrintable(with));
+            for (auto* b : box->buttons())
+                if (b->text() == with) return b->click();
+            qFatal("The question has no %s", qPrintable(with));
+        });
+    }
+
 private slots:
     void initTestCase() {
         QStandardPaths::setTestModeEnabled(true);
@@ -112,9 +140,7 @@ private slots:
         QVERIFY(says("Known problem:"));
         QTRY_VERIFY(says("Insert the disk"));
         QVERIFY(button("Launch")->isEnabled());
-        QVERIFY(!button("Instructions")->isEnabled());
         w->select("disk");
-        QVERIFY(!button("Source")->isEnabled());
         QVERIFY(button("Manual")->isEnabled());
         QVERIFY(button("Launch")->isEnabled());
     }
@@ -175,6 +201,273 @@ private slots:
         QVERIFY(!w->reading());
         QCOMPARE(w->size(), before);
         QVERIFY(button("About"));
+    }
+    // ── Editing ──
+    void editsAbout() {
+        w->select("snake");
+        button("Edit")->click();
+        QVERIFY(!button("Launch"));
+        field("Name")->setText("Boa");
+        field("Tagline")->setText("Ends with a dot.");
+        area("Description")->setPlainText("New text.");
+        button("Save")->click();
+        QVERIFY(says("No full stop at the end."));
+        QCOMPARE(onDisk(), Fixture::text());
+        field("Tagline")->setText("Eat, grow");
+        QVERIFY(!says("No full stop at the end."));   // it follows what is typed
+        field("Language")->setText("English, Klingon");
+        button("Save")->click();
+        QTRY_VERIFY(says("Klingon"));
+        field("Language")->setText("English, German");
+        QTest::keySequence(w.get(), QKeySequence::Save);
+        QVERIFY(!w->detail()->form());
+        QCOMPARE(onDisk(), Fixture::text().replace("name: Snake", "name: Boa").replace("tagline: Eat and grow", "tagline: Eat, grow")
+                               .replace("      First paragraph.\n\n      Second paragraph.\n", "      New text.\n").replace("language: [en]", "language: [en, de]"));
+        QVERIFY(says("Boa"));
+        QCOMPARE(w->detail()->program()->id, "snake");
+        QVERIFY(button("Launch"));
+    }
+    void editsAnEdition() {
+        w->select("disk");
+        for (auto* c : w->findChildren<EditionCard*>())
+            if (c->text() == "Big") c->click();
+        button("Edit")->click();
+        QVERIFY(says("Only Big"));
+        field("Tagline of the edition")->setText("For large disks");
+        field("Known problem")->setText("Slow");
+        button("Save")->click();
+        QVERIFY(onDisk().contains("        name: Big\n        tagline: For large disks\n        requires:\n"));
+        QVERIFY(onDisk().contains("        known-problem: Slow\n        load:\n"));
+        QCOMPARE(w->detail()->variant().id, "big");   // still that one
+    }
+    void writesInstructions() {
+        w->select("byhand");
+        button("Instructions")->click();
+        QTRY_VERIFY(says("No instructions yet"));
+        button("Write instructions")->click();
+        QCOMPARE(field("New file")->text(), "snake.md");   // beside snake.bas
+        area("Instructions")->setPlainText("# By Hand\n\nInsert it.");
+        button("Save")->click();
+        QVERIFY(says("There is a file with this name already."));
+        field("New file")->setText("byhand.md");
+        button("Save")->click();
+        QCOMPARE(fx->read("byhand.md"), "# By Hand\n\nInsert it.\n");
+        QVERIFY(onDisk().contains("    instructions: byhand.md\n    category: tools\n"));
+        QCOMPARE(w->detail()->tab(), DetailPanel::Instructions);
+        QVERIFY(w->findChild<QTextBrowser*>()->toPlainText().contains("Insert it."));
+        // Its text, then another file, then none
+        button("Edit")->click();
+        area("Instructions")->setPlainText("# By Hand\n\nTurn it.\n");
+        button("Save")->click();
+        QCOMPARE(fx->read("byhand.md"), "# By Hand\n\nTurn it.\n");
+        button("Change link…")->click();
+        field("File")->setText("none.md");
+        button("Save")->click();
+        QVERIFY(says("There is no such file."));
+        field("File")->setText("snake.md");
+        button("Save")->click();
+        QVERIFY(onDisk().contains("    instructions: snake.md\n    category: tools\n"));
+        button("Change link…")->click();
+        button("Remove link")->click();
+        QCOMPARE(onDisk(), Fixture::text());
+        QTRY_VERIFY(says("No instructions yet"));
+        QVERIFY(QFile::exists(fx->at("snake.md")));
+    }
+    void editsTheSource() {
+        w->select("snake");
+        button("Source")->click();
+        button("Edit")->click();
+        QVERIFY(says("2 editions use this file"));
+        auto* text = area("Source");
+        text->setPlainText(text->toPlainText().replace("REM snake", "REM boa"));
+        button("Save")->click();
+        QCOMPARE(fx->read("snake.bas"), "10 REM boa\r\n20 GOTO 40\r\n30 PRINT \"GOTO 10\"\r\n40 GOSUB 10,30:END\r\n\x1a");
+        QCOMPARE(onDisk(), Fixture::text());
+        QCOMPARE(w->detail()->tab(), DetailPanel::Source);
+        QVERIFY(w->detail()->source()->listing()->toPlainText().contains("REM boa"));
+        // Somebody else has changed it too
+        button("Edit")->click();
+        area("Source")->setPlainText("10 END\n");
+        fx->write("snake.bas", "10 STOP\n");
+        answer("Keep Editing");
+        button("Save")->click();
+        QCOMPARE(fx->read("snake.bas"), "10 STOP\n");
+        QVERIFY(w->detail()->form());
+        answer("Replace");
+        button("Save")->click();
+        QVERIFY(fx->read("snake.bas").startsWith("10 END"));
+        // Not UTF-8: hands off
+        fx->write("snake.bas", "10 PRINT \"\x81\"\n");
+        w->select("byhand");
+        w->select("snake");
+        QVERIFY(!button("Edit")->isEnabled());
+    }
+    void linksTheSource() {
+        fx->write("small.asm", "  .machine pc1600\nstart: ld a,1 ; one\n");
+        w->select("disk");
+        button("Source")->click();
+        QTRY_VERIFY(says("When you have disassembled it"));
+        QVERIFY(!button("Edit")->isEnabled());
+        button("Change link…")->click();
+        field("File")->setText("small.asm");
+        QVERIFY(says("This source has no .entry"));
+        QVERIFY(says("small.asm"));   // also in the line of what is loaded
+        button("Save")->click();
+        QVERIFY2(onDisk().contains("        load:\n          - assembly: small.asm\n      - id: big"), onDisk());
+        QCOMPARE(w->detail()->source()->listing()->toPlainText(), "  .machine pc1600\nstart: ld a,1 ; one");
+        QVERIFY(button("Edit")->isEnabled());
+        // Back to code: its header has the address
+        button("Change link…")->click();
+        field("File")->setText("started.bin");
+        QCOMPARE(field("Start address")->text(), "0xC000");
+        field("Load address")->setText("&c000");
+        button("Save")->click();
+        QVERIFY2(onDisk().contains("          - machine-code: started.bin\n            address: 0xC000\n            start: 0xC000\n"), onDisk());
+    }
+    void addsAManual() {
+        w->select("snake");
+        button("Manual")->click();
+        QTRY_VERIFY(says("No manual yet"));
+        button("Add a manual")->click();
+        field("File or web address")->setText("https://");
+        button("Save")->click();
+        QVERIFY(says("or a web address."));
+        field("File or web address")->setText("https://example.org/snake.pdf");
+        field("Language")->setText("German");
+        button("Save")->click();
+        QVERIFY(onDisk().contains("    documents:\n      - url: https://example.org/snake.pdf\n        title: Manual\n        language: [de]\n"));
+        QVERIFY(button("Open in browser"));
+        w->select("disk");
+        button("Manual")->click();
+        button("Edit")->click();
+        w->findChild<QComboBox*>();
+        for (auto* b : w->findChildren<QComboBox*>())
+            if (b->isVisible() && b->accessibleName() == "For") {
+                b->setCurrentIndex(1);
+                emit b->activated(1);
+            }
+        button("Save")->click();   // from the program to the edition
+        QVERIFY2(onDisk().contains("        name: Small\n        documents:\n          - file: disk.pdf\n            title: Manual\n            language: [de]\n        load:"), onDisk());
+    }
+    void editsTheSetup() {
+        w->select("snake");
+        button("Setup")->click();
+        QTRY_VERIFY(says("Load BASIC"));
+        button("Edit")->click();
+        QVERIFY(check("the emulator")->isChecked());
+        button("Add a step")->click();
+        QVERIFY(!check("the emulator")->isChecked());
+        QVERIFY(says("Cleared, because the steps have changed."));
+        button("Save")->click();
+        QTRY_VERIFY(says("What should be typed?"));
+        field("Step 3")->setText("CLOAD");
+        QVERIFY(says("CLOAD"));   // the line of what is loaded follows
+        byName("Move up", 2)->click();
+        field("Memory, needs")->setText("much");
+        button("Save")->click();
+        QVERIFY(w->detail()->form());
+        field("Memory, needs")->setText("48 KB");
+        field("Printer, can also use")->setText("CE-150, CE-1600P");
+        button("Save")->click();
+        QVERIFY(!w->detail()->form());
+        QVERIFY2(onDisk().contains("      machines: [PC-1600]\n      ram: 48\n    optional:\n      printer: [CE-150, CE-1600P]\n    load:\n      - basic: snake.bas\n"
+                                   "      - type: CLOAD\n        mode: run\n      - type: RUN\n        mode: run\n  - id: disk\n"), onDisk());
+    }
+    void testedComesBack() {
+        w->select("snake");
+        button("Setup")->click();
+        button("Edit")->click();
+        field("Step 2")->setText("RUN 10");
+        QVERIFY(!check("the emulator")->isChecked());
+        field("Step 2")->setText("RUN");
+        QVERIFY(check("the emulator")->isChecked());
+        QVERIFY(!w->detail()->form()->dirty());
+    }
+    void asksBeforeLeaving() {
+        w->select("snake");
+        button("Edit")->click();
+        w->select("disk");   // nothing changed: no question
+        QCOMPARE(w->detail()->program()->id, "disk");
+        w->select("snake");
+        button("Edit")->click();
+        field("Name")->setText("Boa");
+        answer("Keep Editing");
+        w->select("disk");
+        QCOMPARE(w->detail()->program()->id, "snake");
+        QCOMPARE(w->programs()->at(w->findChild<ProgramList*>()->currentIndex().row())->id, "snake");
+        answer("Keep Editing");
+        button("Setup")->click();
+        QVERIFY(button("About")->isChecked());
+        answer("Keep Editing");
+        w->setWall(true);
+        QVERIFY(field("Name")->isVisible());
+        answer("Keep Editing");
+        QVERIFY(!w->close());
+        Filter f;
+        f.search = "disk";   // the program stays, and so does the form
+        w->setFilter(f);
+        QCOMPARE(field("Name")->text(), "Boa");
+        f.machine = "PC-1500";
+        answer("Keep Editing");
+        w->setFilter(f);
+        QVERIFY(w->filter().machine.isEmpty());
+        answer("Don’t Save");
+        w->select("disk");
+        QCOMPARE(w->detail()->program()->id, "disk");
+        QCOMPARE(onDisk(), Fixture::text());
+        w->setFilter({});
+        w->select("snake");
+        button("Edit")->click();
+        field("Name")->setText("Boa");
+        answer("Save");
+        w->select("disk");
+        QCOMPARE(w->detail()->program()->id, "disk");
+        QVERIFY(onDisk().contains("name: Boa"));
+        w->select("snake");
+        button("Edit")->click();
+        field("Name")->setText("Cobra");
+        button("Cancel")->click();
+        QVERIFY(says("Boa"));
+        QVERIFY(onDisk().contains("name: Boa"));
+    }
+    void keepsTheFormIfItCannotSave() {
+        w->select("snake");
+        button("Edit")->click();
+        field("Name")->setText("Boa");
+        QFile::setPermissions(fx->file(), QFile::ReadOwner);
+        button("Save")->click();
+        QVERIFY(says("Changes not saved."));
+        QVERIFY(says("Your text stays here."));
+        QCOMPARE(field("Name")->text(), "Boa");
+        QFile::setPermissions(fx->file(), QFile::ReadOwner | QFile::WriteOwner);
+        button("Try again")->click();
+        QVERIFY(!says("not saved."));
+        QVERIFY(onDisk().contains("name: Boa"));
+    }
+    void editsBesideOthers() {
+        w->select("snake");
+        fx->write("test.catalog.yaml", Fixture::text().replace("Eat and grow", "Meanwhile"));
+        button("Edit")->click();   // starts with what the file says now
+        QCOMPARE(field("Tagline")->text(), "Meanwhile");
+        field("Name")->setText("Boa");
+        fx->write("test.catalog.yaml", Fixture::text().replace("Copies files.", "Copies all files."));
+        button("Save")->click();   // another key: no question
+        QVERIFY(onDisk().contains("name: Boa") && onDisk().contains("Copies all files."));
+        button("Edit")->click();
+        field("Name")->setText("Cobra");
+        fx->write("test.catalog.yaml", Fixture::text().replace("name: Snake", "name: Viper"));
+        answer("Keep Editing");
+        button("Save")->click();
+        QVERIFY(onDisk().contains("name: Viper"));
+        answer("Replace");
+        button("Save")->click();
+        QVERIFY(onDisk().contains("name: Cobra"));
+    }
+    void theReaderDoesNotEdit() {
+        w->select("byhand");
+        button("Launch")->click();
+        QVERIFY(!button("Edit") && !button("Setup") && !button("Change link…"));
+        QTRY_VERIFY(says("Insert the disk"));
     }
     void copiesAStep() {
         fx->write("steps.catalog.yaml", Fixture::text().replace("      - note: Insert the disk\n",
@@ -371,7 +664,9 @@ private slots:
         emulator->works = false;   // else it would count the launches in that catalog
         QString error;
         QVERIFY2(w->open(file, &error), qPrintable(error));
+        const QString look = qEnvironmentVariable("CATALOG_LOOK");   // light or dark: only that one
         for (const bool dark : {false, true}) {
+            if (look == (dark ? "light" : "dark")) continue;
             theme::setDark(*qApp, dark);
             QTest::qWait(50);
             const auto shot = [&](const QString& name) {
@@ -396,6 +691,36 @@ private slots:
             w->select("tcall");
             w->detail()->setTab(DetailPanel::Manual);
             shot("tcall-manual");
+            // The forms; none is saved
+            const auto form = [&](const QString& name, const QString& id, DetailPanel::Tab tab, Form::Kind kind) {
+                w->select(id);
+                w->detail()->setTab(tab);
+                shot(name + "-view");
+                w->detail()->begin(kind);
+                QVERIFY(w->detail()->form());
+                shot(name);
+                w->detail()->form()->complete();
+                shot(name + "-checked");
+                w->detail()->end();
+            };
+            form("edit-about", "tetris", DetailPanel::About, Form::About);
+            form("edit-editions", "filex", DetailPanel::About, Form::About);
+            form("edit-help", "tetris", DetailPanel::Instructions, Form::Instructions);
+            form("edit-help-new", "filex", DetailPanel::Instructions, Form::Instructions);
+            form("edit-help-link", "tetris", DetailPanel::Instructions, Form::InstructionsLink);
+            form("edit-source", "tetris", DetailPanel::Source, Form::Source);
+            form("edit-link", "filex", DetailPanel::Source, Form::SourceLink);
+            form("edit-manual", "tcall", DetailPanel::Manual, Form::Manual);
+            form("edit-manual-new", "tetris", DetailPanel::Manual, Form::Manual);
+            form("edit-setup", "filex", DetailPanel::Setup, Form::Setup);
+            form("edit-setup-calendar", "calendar", DetailPanel::Setup, Form::Setup);
+            {
+                const QSize before = w->size();
+                w->resize(w->minimumSize());
+                form("edit-setup-smallest", "filex", DetailPanel::Setup, Form::Setup);
+                form("edit-about-smallest", "filex", DetailPanel::About, Form::About);
+                w->resize(before);
+            }
             Filter none;
             none.search = "zzz";
             w->setFilter(none);

@@ -1,10 +1,10 @@
-// The owner's marks (catalog-format.md §3.3): rating, launches and work. The one thing this program writes into a
-// catalog. The file is changed as text, so that comments, order and layout stay.
+// The owner's marks (catalog-format.md §3.3): rating, launches and work. Each is written into the catalog at once.
 #pragma once
 
 #include <QStringList>
 
 #include "Catalog.hpp"
+#include "Edits.hpp"
 
 namespace marks {
 
@@ -22,14 +22,13 @@ struct Change {
     QString note;               // of Note, as `line` makes it
 };
 
-// A note as it can be written: one line, without what no kind of YAML quotes could hold.
-QString line(const QString& typed);
+// A note as it can be written.
+using edits::line;
 
 // Makes the change in the values. False if there is no such program or variant.
 bool apply(Catalog& catalog, const Change& change);
 
-// Makes the change in the text of a catalog. What comes out has been read again: it differs in this mark only.
-// On failure false, with the reason.
+// Makes the change in the text of a catalog. On failure false, with the reason.
 bool edit(const QByteArray& text, const QString& file, const Change& change, QByteArray* out, Catalog* result, QString* error);
 
 // The same with the file as it is now on disk.

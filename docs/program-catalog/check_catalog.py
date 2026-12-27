@@ -120,7 +120,8 @@ class Check:
         """The files that describe a program or one variant."""
         for key in ("screenshots", "outputs", "documents"):
             for entry in item.get(key, []):
-                self.file(where, entry["file"])
+                if "file" in entry:  # else a web address
+                    self.file(where, entry["file"])
         if "instructions" in item:
             self.instructions(where, item["instructions"])
 

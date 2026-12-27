@@ -56,8 +56,9 @@ void ManualView::show(const Catalog& c, const QList<Document>& documents) {
     for (const Document& d : documents)
         if (d.file.endsWith(".pdf", Qt::CaseInsensitive)) pdfs += c.path(d.file);
     for (const Document& d : documents) {
-        const QString file = c.path(d.file);
-        const bool there = QFileInfo(file).isFile();
+        const bool web = !d.url.isEmpty();
+        const QString file = web ? QString() : c.path(d.file);
+        const bool there = web || QFileInfo(file).isFile();
         auto* row = new QFrame;
         row->setObjectName("document");
         auto* h = new QHBoxLayout(row);
@@ -66,17 +67,17 @@ void ManualView::show(const Catalog& c, const QList<Document>& documents) {
         words->setSpacing(2);
         words->addWidget(label("", theme::body(13, QFont::DemiBold),
                                d.title + (d.language.isEmpty() ? QString() : ", " + text::languages(d.language, " and "))));
-        words->addWidget(label("small", theme::mono(12), paths::name(file) + (there ? "" : " is missing")));
+        words->addWidget(label("small", theme::mono(12), web ? d.url : paths::name(file) + (there ? "" : " is missing")));
         h->addLayout(words, 1);
-        if (pdf_ && pdfs.size() > 1 && pdfs.contains(file)) {
+        if (pdf_ && !web && pdfs.size() > 1 && pdfs.contains(file)) {
             auto* here = button("Show");
             here->setEnabled(there);
             connect(here, &QPushButton::clicked, this, [this, file] { showPdf(file); });
             h->addWidget(here);
         }
-        auto* open = button(kOpen);
+        auto* open = button(web ? "Open in browser" : kOpen);
         open->setEnabled(there);
-        connect(open, &QPushButton::clicked, this, [file] { QDesktopServices::openUrl(QUrl::fromLocalFile(file)); });
+        connect(open, &QPushButton::clicked, this, [url = web ? QUrl(d.url) : QUrl::fromLocalFile(file)] { QDesktopServices::openUrl(url); });
         h->addWidget(open);
         rows_->addWidget(row);
     }

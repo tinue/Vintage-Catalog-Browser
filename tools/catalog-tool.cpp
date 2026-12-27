@@ -24,7 +24,9 @@ static QJsonArray pictures(const QList<Picture>& l) {
 
 static QJsonArray documents(const QList<Document>& l) {
     QJsonArray a;
-    for (const Document& d : l) a.append(QJsonObject{{"file", d.file}, {"title", d.title}, {"language", list(d.language)}});
+    for (const Document& d : l)
+        a.append(QJsonObject{d.url.isEmpty() ? qMakePair(QString("file"), QJsonValue(d.file)) : qMakePair(QString("url"), QJsonValue(d.url)),
+                             {"title", d.title}, {"language", list(d.language)}});
     return a;
 }
 

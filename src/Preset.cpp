@@ -298,11 +298,14 @@ Header header(const QByteArray& f) {
     const auto at = [&](int i) { return quint32(quint8(f[i])); };
     if (f.size() >= 16 && f.startsWith(QByteArray::fromHex("ff100000")) && at(15) == 0x0f) {   // PC-1600
         const quint32 start = at(11) | at(12) << 8 | at(13) << 16;
-        return {true, start != 0 && (start & 0xffff) != 0xffff, 16};
+        const quint32 load = at(8) | at(9) << 8 | at(10) << 16;
+        const bool starts = start != 0 && (start & 0xffff) != 0xffff;
+        // Some headers give the start without its bank.
+        return {true, starts, 16, load, starts ? std::optional(start > 0xffff ? start : start | (load & 0xff0000)) : std::nullopt};
     }
     if (f.size() >= 27 && at(0) == 1 && f.mid(2, 3) == "COM") {   // CE-158
         const quint32 start = at(25) << 8 | at(26);
-        return {true, start != 0 && start != 0xffff, 27};
+        return {true, start != 0 && start != 0xffff, 27, {}, {}};
     }
     return {};
 }

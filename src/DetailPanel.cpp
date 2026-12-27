@@ -5,6 +5,9 @@
 #include <QFileInfo>
 #include <QGridLayout>
 #include <QLineEdit>
+#include <QMessageBox>
+#include <QTimer>
+#include <utility>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStackedWidget>
@@ -20,6 +23,7 @@
 #include "Paths.hpp"
 #include "SourceView.hpp"
 #include "Text.hpp"
+#include "TextFile.hpp"
 #include "Theme.hpp"
 
 static constexpr int kTextWidth = 560;
@@ -35,6 +39,57 @@ protected:
         return m;
     }
 };
+
+// Rows that scroll, on the ground of the panel.
+QScrollArea* rowsArea(QVBoxLayout*& rows) {
+    auto* area = new QScrollArea;
+    area->setObjectName("about");
+    area->setWidgetResizable(true);
+    area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto* inside = new QWidget;
+    inside->setObjectName("inside");
+    inside->setAttribute(Qt::WA_StyledBackground);
+    rows = new QVBoxLayout(inside);
+    rows->setContentsMargins(0, 12, 10, 12);
+    rows->setSpacing(12);
+    area->setWidget(inside);
+    return area;
+}
+
+// Names and what they are, below each other.
+class Facts : public QWidget {
+public:
+    Facts() : grid_(new QGridLayout(this)) {
+        grid_->setContentsMargins(0, 0, 0, 0);
+        grid_->setHorizontalSpacing(12);
+        grid_->setVerticalSpacing(5);
+        grid_->setColumnMinimumWidth(0, 96);
+        grid_->setColumnStretch(1, 1);
+    }
+    void add(const QString& key, const QString& value, Qt::TextFormat format = Qt::PlainText) {
+        if (value.isEmpty()) return;
+        const int row = grid_->rowCount();
+        QLabel* text = label("", theme::body(13), value);
+        text->setTextFormat(format);
+        text->setTextInteractionFlags(Qt::TextBrowserInteraction);
+        text->setOpenExternalLinks(true);
+        grid_->addWidget(label("small", theme::body(13), key), row, 0, Qt::AlignTop);
+        grid_->addWidget(text, row, 1);
+    }
+
+private:
+    QGridLayout* grid_;
+};
+
+QString inWords(const Hardware& h) {
+    QStringList s = h.phrases() + QStringList{h.other};
+    s.removeAll(QString());
+    return s.join("; ");
+}
+
+QString testedInWords(const Variant& v) {
+    return v.tested.isEmpty() ? QString("Not yet started with these steps") : "Started with these steps on the " + v.tested.join(" and the ");
+}
 
 }  // namespace
 
@@ -58,6 +113,14 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     right->setSpacing(3);
     right->addWidget(back_, 0, Qt::AlignRight);
     right->addWidget(stars_, 0, Qt::AlignRight);
+    auto* edits = new QHBoxLayout;
+    edits->setSpacing(6);
+    edits->addStretch();
+    edit_ = button("Edit");
+    cancel_ = button("Cancel");
+    save_ = button("Save", "save");
+    for (QPushButton* b : {edit_, cancel_, save_}) edits->addWidget(b);
+    right->addLayout(edits);
     right->addStretch();
     top->addSpacing(12);
     top->addLayout(right);
@@ -68,29 +131,23 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
 
     auto* tabs = new QHBoxLayout;
     tabs->setSpacing(0);
-    const char* const titles[] = {"About", "Instructions", "Source", "Manual"};
-    for (int i = 0; i < 4; ++i) {
+    const char* const titles[] = {"About", "Instructions", "Source", "Manual", "Setup"};
+    for (int i = 0; i < kTabs; ++i) {
         tabs_[i] = button(titles[i], "tab");
         tabs_[i]->setAutoExclusive(true);
         tabs->addWidget(tabs_[i]);
-        connect(tabs_[i], &QPushButton::clicked, this, [this, i] { setTab(Tab(i)); });
+        connect(tabs_[i], &QPushButton::clicked, this, [this, i] {
+            if (leave()) setTab(Tab(i));
+            else tabs_[tab_]->setChecked(true);
+        });
     }
     tabs->addStretch();
     v->addLayout(tabs);
     v->addWidget(rule());
 
     pages_ = new QStackedWidget;
-    about_ = new QScrollArea;
-    about_->setObjectName("about");
-    about_->setWidgetResizable(true);
-    about_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    auto* inside = new QWidget;
-    inside->setObjectName("inside");
-    inside->setAttribute(Qt::WA_StyledBackground);
-    aboutRows_ = new QVBoxLayout(inside);
-    aboutRows_->setContentsMargins(0, 12, 10, 12);
-    aboutRows_->setSpacing(12);
-    about_->setWidget(inside);
+    about_ = rowsArea(aboutRows_);
+    setup_ = rowsArea(setupRows_);
     text_ = new class Instructions;
     text_->setObjectName("text");
     text_->setAccessibleName("Instructions");
@@ -101,8 +158,31 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     auto* help = new QWidget;
     auto* helpRows = new QVBoxLayout(help);
     helpRows->setContentsMargins(0, 12, 0, 12);
-    helpRows->addWidget(text_);
-    for (QWidget* w : std::initializer_list<QWidget*>{about_, help, source_, manual_}) pages_->addWidget(w);
+    helpBar_ = new QWidget;
+    auto* bar = new QHBoxLayout(helpBar_);
+    bar->setContentsMargins(0, 0, 0, 6);
+    bar->setSpacing(10);
+    helpFile_ = label("", theme::mono(13, QFont::DemiBold));
+    auto* relink = button("Change link…");
+    bar->addWidget(helpFile_);
+    bar->addWidget(relink);
+    bar->addStretch();
+    noHelp_ = new QWidget;
+    noHelpRows_ = new QVBoxLayout(noHelp_);
+    noHelpRows_->setContentsMargins(0, 0, 0, 0);
+    helpRows->addWidget(helpBar_);
+    helpRows->addWidget(text_, 1);
+    helpRows->addWidget(noHelp_, 1);
+    auto* manual = new QWidget;
+    auto* manualRows = new QVBoxLayout(manual);
+    manualRows->setContentsMargins(0, 0, 0, 0);
+    noManual_ = emptyState("No manual yet", {"A manual is a file on your disk or a web address."}, {{"Add a manual", [this] { emit editWanted(Form::Manual); }}});
+    manualRows->addWidget(manual_, 1);
+    manualRows->addWidget(noManual_, 1);
+    for (QWidget* w : std::initializer_list<QWidget*>{about_, help, source_, manual, setup_}) pages_->addWidget(w);
+    connect(relink, &QPushButton::clicked, this, [this] { emit editWanted(Form::InstructionsLink); });
+    connect(source_, &SourceView::linkWanted, this, [this] { emit editWanted(Form::SourceLink); });
+    connect(source_, &SourceView::opened, this, &DetailPanel::showButtons);
     v->addWidget(pages_, 1);
 
     alert_ = new QWidget;
@@ -125,6 +205,11 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     line_->setAccessibleName("How it is loaded");
     line_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     v->addWidget(line_);
+    foot_ = new QWidget;   // what a form has no use for
+    v->addWidget(foot_);
+    v = new QVBoxLayout(foot_);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(0);
     notes_ = new QWidget;
     noteRows_ = new QGridLayout(notes_);
     noteRows_->setContentsMargins(0, 0, 0, 0);
@@ -180,7 +265,13 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     for (QLabel* l : {name_, tagline_, warning_, hint_}) l->setTextInteractionFlags(Qt::TextSelectableByMouse);
     connect(back_, &QPushButton::clicked, this, &DetailPanel::back);
     connect(go_, &QPushButton::clicked, this, &DetailPanel::launched);
-    connect(again, &QPushButton::clicked, this, &DetailPanel::retried);
+    connect(again, &QPushButton::clicked, this, [this] { emit refused_ ? saveWanted() : retried(); });
+    connect(edit_, &QPushButton::clicked, this, [this] {
+        static constexpr Form::Kind kinds[] = {Form::About, Form::Instructions, Form::Source, Form::Manual, Form::Setup};
+        emit editWanted(kinds[tab_]);
+    });
+    connect(cancel_, &QPushButton::clicked, this, &DetailPanel::end);
+    connect(save_, &QPushButton::clicked, this, &DetailPanel::saveWanted);
     connect(stars_, &Stars::rated, this, [this](int n) {
         auto c = change(marks::Change::Rating);
         c.stars = n;
@@ -208,8 +299,7 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
 QString DetailPanel::machine() const { return runOn_->currentText(); }
 
 void DetailPanel::show(const Program* p, const QString& machine) {
-    const bool other = p != program_;
-    if (p && !other && machine == filterMachine_) {   // only the list around it has changed
+    if (p && p == program_ && machine == filterMachine_) {   // only the list around it has changed
         setVisible(true);
         return showMarks();
     }
@@ -218,24 +308,36 @@ void DetailPanel::show(const Program* p, const QString& machine) {
     setVisible(p);
     if (!p) return;
     const QList<int> offered = p->variantsFor(machine);
-    if (other || !offered.contains(variant_)) variant_ = offered.first();
+    const bool other = p->id != id_;
+    id_ = p->id;
+    int same = -1;
+    for (int i : offered)
+        if (!other && p->variants[i].id == editionId_) same = i;
+    variant_ = same >= 0 ? same : offered.first();
     edition_->clear();
     for (int i : offered) edition_->addItem(p->variants[i].name, i);
     editionBox_->setVisible(offered.size() > 1);
     // A look through the listings goes on; everything else starts with About.
-    if (other && tab_ != Source) tab_ = About;
+    const QList<SourceFile> files = sources();
+    if (other && (tab_ != Source || std::none_of(files.begin(), files.end(), [](const SourceFile& f) { return f.text; }))) tab_ = About;
     showVariant();
 }
 
-QStringList DetailPanel::listings() const {
-    QStringList all;
-    for (const Step& s : variant().load) {
-        if (s.kind != Step::Basic) continue;
+QList<SourceFile> DetailPanel::sources() const {
+    QList<SourceFile> all;
+    const auto& load = variant().load;
+    for (int i = 0; i < load.size(); ++i) {
+        const Step& s = load[i];
+        if (s.kind != Step::Basic && s.kind != Step::Assembly && s.kind != Step::MachineCode) continue;
         QFile f(catalog_->path(s.text));
-        if (!f.open(QIODevice::ReadOnly) || Listing::is(f.readAll())) all += f.fileName();   // a missing one says so
+        const bool text = s.kind == Step::Assembly ||
+                          (s.kind == Step::Basic && (!f.open(QIODevice::ReadOnly) || Listing::is(f.readAll())));   // a missing one says so
+        all.append({i, s.kind, f.fileName(), text});
     }
     return all;
 }
+
+QString DetailPanel::instructionsFile() const { return variant().instructions.isEmpty() ? program_->instructions : variant().instructions; }
 
 void DetailPanel::showVariant() {
     const Program& p = *program_;
@@ -252,22 +354,31 @@ void DetailPanel::showVariant() {
     runOn_->setCurrentIndex(qMax(0, v.needs.machines.indexOf(v.runsOn(before) && filterMachine_.isEmpty() ? before : filterMachine_)));
     runOn_->setEnabled(v.needs.machines.size() > 1);
 
-    const bool basic = std::any_of(v.load.begin(), v.load.end(), [](const Step& s) { return s.kind == Step::Basic; });
-    const QStringList files = listings();
+    const QList<SourceFile> files = sources();
+    const bool text = std::any_of(files.begin(), files.end(), [](const SourceFile& f) { return f.text; });
     const QList<Document> papers = p.papers(v);
+    // In the catalog something can be added to an empty one.
     const auto tab = [&](Tab t, bool on, const QString& why) {
-        tabs_[t]->setEnabled(on);
-        tabs_[t]->setToolTip(on ? QString() : why);
+        tabs_[t]->setEnabled(on || !reader_);
+        tabs_[t]->setToolTip(on || !reader_ ? QString() : why);
+        theme::set(tabs_[t], "weak", !on && !reader_);
     };
     tab(Instructions, !p.instructionsOf(v).isEmpty() || (reader_ && papers.isEmpty()), "The catalog has no instructions for this program");
-    tab(Source, !files.isEmpty(), basic ? "Tokenized BASIC: there is no listing" : "Machine code: there is no BASIC listing");
+    tab(Source, text, "There is no text to read");
     tab(Manual, !papers.isEmpty(), "This program has no manual");
     tabs_[Manual]->setText(papers.size() > 1 ? QString("Manual (%1)").arg(papers.size()) : "Manual");
 
     fillAbout();
     fillInstructions();
-    source_->show(files);
+    fillSetup();
+    const auto shown = source_->current();
+    const bool again = shown && shownSource_ == p.id + '/' + v.id;
+    shownSource_ = p.id + '/' + v.id;
+    editionId_ = v.id;
+    source_->show(files, !reader_, again ? shown->step : -1);
     manual_->show(*catalog_, papers);
+    manual_->setVisible(!papers.isEmpty() || reader_);
+    noManual_->setVisible(papers.isEmpty() && !reader_);
 
     setTab(tab_);
     showLaunch();
@@ -307,16 +418,94 @@ void DetailPanel::commitNote() {
 }
 
 void DetailPanel::setUnsaved(const QString& what, const QString& why) {
+    refused_ = false;
     alert_->setVisible(!why.isEmpty());
     unsaved_->setText("<b>" + what + " not saved.</b> " + why.toHtmlEscaped() + " Launching still works.");
 }
 
 void DetailPanel::setTab(Tab t) {
-    if (reader_ && t == About) t = Instructions;
+    if (reader_ && (t == About || t == Setup)) t = Instructions;
     if (!tabs_[t]->isEnabled()) t = t == Instructions && tabs_[Manual]->isEnabled() ? Manual : reader_ && tabs_[Instructions]->isEnabled() ? Instructions : reader_ ? Manual : About;
     tab_ = t;
     tabs_[t]->setChecked(true);
     pages_->setCurrentIndex(t);
+    showButtons();
+}
+
+void DetailPanel::showButtons() {
+    const bool on = !reader_ && !form_;
+    edit_->setVisible(on);
+    cancel_->setVisible(form_);
+    save_->setVisible(form_);
+    QString why;
+    if (tab_ == Source) why = source_->readOnly();
+    else if (tab_ == Instructions && program_ && !instructionsFile().isEmpty()) {
+        const TextFile f = TextFile::read(catalog_->path(instructionsFile()));
+        why = !f.there ? "The file is missing. Change link… names another one" : !f.utf8 ? "Only a UTF-8 file can be edited here" : "";
+    }
+    edit_->setEnabled(why.isEmpty());
+    edit_->setToolTip(why);
+}
+
+// ── Editing ───────────────────────────────────────────────────────────────
+
+void DetailPanel::begin(Form::Kind kind) {
+    if (!program_ || form_ || reader_) return;
+    form_ = Form::create(kind, {catalog_, program_, variant_, source_->current()});
+    pages_->addWidget(form_);
+    pages_->setCurrentWidget(form_);
+    foot_->hide();
+    connect(form_, &Form::changed, this, &DetailPanel::showLaunch);
+    connect(form_, &Form::saveNow, this, &DetailPanel::saveWanted);
+    showButtons();
+    form_->takeFocus();
+    emit editing(true);
+}
+
+void DetailPanel::end() {
+    if (!form_) return;
+    Form* old = form_;
+    form_ = nullptr;
+    old->disconnect(this);
+    pages_->removeWidget(old);
+    old->hide();
+    old->deleteLater();   // one of its buttons may be what was clicked
+    if (refused_) setUnsaved({});
+    foot_->show();
+    pages_->setCurrentIndex(tab_);
+    showButtons();
+    showLaunch();
+    edit_->setFocus();
+    if (std::exchange(stale_, false)) refresh();
+    emit editing(false);
+}
+
+bool DetailPanel::leave() {
+    if (!form_) return true;
+    if (form_->dirty()) {
+        QMessageBox box(QMessageBox::NoIcon, "Sharp Program Catalog", "Save the changes to " + program_->name + "?", QMessageBox::NoButton, this);
+        box.setTextFormat(Qt::PlainText);
+        box.setInformativeText("You are leaving the form. Without Save the changes are lost.");
+        QPushButton* save = box.addButton("Save", QMessageBox::AcceptRole);
+        QPushButton* lose = box.addButton("Don’t Save", QMessageBox::DestructiveRole);
+        QPushButton* stay = box.addButton("Keep Editing", QMessageBox::RejectRole);
+        box.setDefaultButton(save);
+        box.setEscapeButton(stay);
+        box.exec();
+        if (box.clickedButton() == save) {
+            emit saveWanted();
+            return !form_;
+        }
+        if (box.clickedButton() != lose) return false;
+    }
+    end();
+    return true;
+}
+
+void DetailPanel::setRefused(const QString& what, const QString& why) {
+    refused_ = true;
+    alert_->show();
+    unsaved_->setText("<b>" + what.toHtmlEscaped() + " not saved.</b> " + why.toHtmlEscaped() + " Your text stays here.");
 }
 
 void DetailPanel::setReader(bool on) {
@@ -324,7 +513,7 @@ void DetailPanel::setReader(bool on) {
     reader_ = on;
     back_->setVisible(on);
     stars_->setBrief(on);
-    tabs_[About]->setVisible(!on);
+    for (const Tab t : {About, Setup}) tabs_[t]->setVisible(!on);
     tab_ = on ? Instructions : About;
     if (program_) showVariant();
 }
@@ -345,15 +534,19 @@ void DetailPanel::setProblem(const QString& text) {
 }
 
 void DetailPanel::refresh() {
-    if (program_) showVariant();
+    if (form_) stale_ = true;   // what was typed stays
+    else if (program_) showVariant();
 }
 
 void DetailPanel::showLaunch() {
-    const Variant& v = variant();
-    launch_ = preset::plan(*catalog_, *program_, v, machine());
+    if (!program_) return;
+    Variant v = variant();
+    if (form_) form_->draft(&v);
+    const QString machine = v.runsOn(this->machine()) || v.needs.machines.isEmpty() ? this->machine() : v.needs.machines.first();
+    launch_ = preset::plan(*catalog_, *program_, v, machine);
     const QString arrow = QString::fromUtf8(" \u2192 ");
     line_->setTextFormat(Qt::PlainText);
-    line_->setText((QStringList{QStringList(QStringList{machine()} + v.needs.phrases()).join(", ")} + launch_.loaded).join(arrow));
+    line_->setText((QStringList{QStringList(QStringList{machine} + v.needs.phrases()).join(", ")} + launch_.loaded).join(arrow));
     clearLayout(noteRows_);
     // Each step is a text of its own, so that a triple click takes just that.
     const auto& steps = launch_.byHand;
@@ -434,28 +627,8 @@ void DetailPanel::fillAbout() {
     for (qsizetype i = first; i < papers.size(); ++i) aboutRows_->addWidget(papers[i]);
 
     aboutRows_->addWidget(rule());
-    auto* facts = new QWidget;
-    auto* grid = new QGridLayout(facts);
-    grid->setContentsMargins(0, 0, 0, 0);
-    grid->setHorizontalSpacing(12);
-    grid->setVerticalSpacing(5);
-    grid->setColumnMinimumWidth(0, 96);
-    grid->setColumnStretch(1, 1);
-    const auto fact = [&](const QString& key, const QString& value, Qt::TextFormat format = Qt::PlainText) {
-        if (value.isEmpty()) return;
-        const int row = grid->rowCount();
-        QLabel* text = label("", theme::body(13), value);
-        text->setTextFormat(format);
-        text->setTextInteractionFlags(Qt::TextBrowserInteraction);
-        text->setOpenExternalLinks(true);
-        grid->addWidget(label("small", theme::body(13), key), row, 0, Qt::AlignTop);
-        grid->addWidget(text, row, 1);
-    };
-    const auto hardware = [](const Hardware& h) {
-        QStringList s = h.phrases() + QStringList{h.other};
-        s.removeAll(QString());
-        return s.join("; ");
-    };
+    auto* facts = new Facts;
+    const auto fact = [facts](const QString& key, const QString& value, Qt::TextFormat format = Qt::PlainText) { facts->add(key, value, format); };
     QStringList files;
     for (const Step& s : v.load)
         if (s.isFile()) {
@@ -463,9 +636,9 @@ void DetailPanel::fillAbout() {
             files += paths::name(s.text) + ", " + (f.isFile() ? text::size(f.size()) : "missing");
         }
     fact("Machine", v.needs.machines.join(", "));
-    const QString needs = hardware(v.needs);
+    const QString needs = inWords(v.needs);
     fact("Needs", needs.isEmpty() ? "Nothing else" : needs);
-    fact("Can also use", hardware(v.optional));
+    fact("Can also use", inWords(v.optional));
     fact("Category", catalog_->heading(p.category));
     fact("Author", v.authors.join(", "));
     fact("Language", text::languages(v.language, ", "));
@@ -476,12 +649,69 @@ void DetailPanel::fillAbout() {
         fact("From", QString("<a href=\"%1\">%2</a>").arg(u.toString(QUrl::FullyEncoded).toHtmlEscaped(), host.toHtmlEscaped()), Qt::RichText);
     } else fact("From", v.source);
     fact("Rights", v.rights);
-    fact("Tested", v.tested.isEmpty() ? "Not yet started with these steps" : "Started with these steps on the " + v.tested.join(" and the "));
+    fact("Tested", testedInWords(v));
     aboutRows_->addWidget(facts);
     aboutRows_->addStretch();
 }
 
+void DetailPanel::fillSetup() {
+    clearLayout(setupRows_);
+    const Variant& v = variant();
+    auto* facts = new Facts;
+    const QString needs = inWords(v.needs);
+    QStringList presets;
+    for (const QString& s : v.presets) presets += paths::name(s);
+    facts->add("Machine", v.needs.machines.join(", "));
+    facts->add("Needs", needs.isEmpty() ? "Nothing else" : needs);
+    facts->add("Can also use", inWords(v.optional));
+    facts->add("Presets", presets.join(", "));
+    facts->add("Tested", testedInWords(v));
+    setupRows_->addWidget(facts);
+    setupRows_->addWidget(rule());
+    auto* steps = new QWidget;
+    auto* grid = new QGridLayout(steps);
+    grid->setContentsMargins(0, 0, 0, 0);
+    grid->setHorizontalSpacing(12);
+    grid->setVerticalSpacing(6);
+    grid->setColumnStretch(2, 1);
+    for (int i = 0; i < v.load.size(); ++i) {
+        const Step& s = v.load[i];
+        QStringList more;
+        if (s.kind == Step::Type) more += "in " + s.mode.toUpper();
+        if (s.kind == Step::Store) more += "as " + s.as;
+        if (s.address) more += "at " + edits::hex(s.address) + (s.start ? ", starts at " + edits::hex(s.start) : ", not started");
+        if (!s.machine.isEmpty()) more += "for " + s.machine;
+        for (const QString& m : {s.mem, s.mem1, s.mem2})
+            if (!m.isEmpty()) more += "module " + m;
+        if (!s.defines.isEmpty()) more += "with " + edits::shown(s.defines);
+        QLabel* number = label("small", theme::body(13), QString::number(i + 1));
+        QLabel* kind = label("", theme::body(13), stepName(s.kind));
+        for (QLabel* l : {number, kind}) l->setWordWrap(false);
+        auto* what = label("", s.kind == Step::Note ? theme::body(13) : theme::mono(13), s.isFile() ? paths::name(s.text) : s.text);
+        what->setTextFormat(Qt::PlainText);
+        what->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        auto* words = new QVBoxLayout;
+        words->setSpacing(0);
+        words->addWidget(what);
+        if (!more.isEmpty()) words->addWidget(label("small", theme::body(12), more.join(", ")));
+        grid->addWidget(number, i, 0, Qt::AlignTop | Qt::AlignRight);
+        grid->addWidget(kind, i, 1, Qt::AlignTop);
+        grid->addLayout(words, i, 2);
+    }
+    setupRows_->addWidget(steps);
+    setupRows_->addStretch();
+}
+
 void DetailPanel::fillInstructions() {
+    const QString named = instructionsFile();
+    helpBar_->setVisible(!reader_ && !named.isEmpty());
+    helpFile_->setText(paths::name(named));
+    text_->setVisible(reader_ || !named.isEmpty());
+    noHelp_->setVisible(!reader_ && named.isEmpty());
+    clearLayout(noHelpRows_);
+    if (named.isEmpty())
+        noHelpRows_->addWidget(emptyState("No instructions yet", {}, {{"Write instructions", [this] { emit editWanted(Form::Instructions); }},
+                                                                     {"Link a file…", [this] { emit editWanted(Form::InstructionsLink); }}}));
     QPalette pal = text_->palette();
     pal.setColor(QPalette::Text, theme::colours().fg);
     text_->setPalette(pal);

@@ -3,6 +3,7 @@
 #include <QMainWindow>
 
 #include "Catalog.hpp"
+#include "EditForms.hpp"
 #include "Filter.hpp"
 #include "Marks.hpp"
 
@@ -31,7 +32,7 @@ public:
     const Catalog& catalog() const { return catalog_; }
     const Filter& filter() const { return filter_; }
     void setFilter(const Filter& f);
-    void select(const QString& id);
+    void select(QString id);   // a copy: it may come from a catalog that is read again
     void setWall(bool on);
     bool reading() const { return reading_; }
     DetailPanel* detail() const { return detail_; }
@@ -51,6 +52,10 @@ private:
     void showEmulator();
     void launch();
     void mark(const marks::Change& c);
+    void edit(Form::Kind kind);
+    void save();
+    bool replaceChanged(const QString& what);   // asks
+    void showSelected();                        // in the list
     void showChanged();
     void showNone(bool favorites);
     void setReading(bool on);
@@ -62,10 +67,11 @@ private:
     bool wall_ = false, reading_ = false;
     std::optional<marks::Change> unsaved_;
     QHash<QString, marks::Change> launches_;   // by the preset given to the emulator
+    QByteArray edited_;     // the catalog file as it was when the form was opened
     QByteArray browsing_;   // the window's place before it became the reader
 
     QMenu* recent_;
-    QAction* reload_;
+    QAction *reload_, *save_;
     QStackedWidget* pages_;
     QWidget* band_;
     QLineEdit* search_;

@@ -14,7 +14,8 @@ struct Picture {
 };
 
 struct Document {
-    QString file, title;
+    QString file, url;   // one of the two
+    QString title;
     QStringList language;
     bool operator==(const Document&) const = default;
 };
@@ -70,6 +71,7 @@ struct Variant {
     QString knownProblem;
     int launched = 0;
     Work work;
+    QStringList own;   // the keys `authors` … `optional` that it replaces
     bool runsOn(const QString& machine) const { return needs.machines.contains(machine); }
     bool operator==(const Variant&) const = default;
 };
@@ -112,6 +114,8 @@ struct Catalog {
 
     // The absolute path of a file the catalog names.
     QString path(const QString& named) const;
+    // And back: how the catalog names a file, relative to its own folder.
+    QString named(const QString& path) const;
     const Program* find(const QString& id) const;
     QStringList machines() const;   // all that are named, sorted
     QString heading(const QString& category) const;

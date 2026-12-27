@@ -1,10 +1,15 @@
 // What needs no window: the catalog, the filter, listings, paths and presets.
+#include <QJsonDocument>
+#include <QJsonValue>
+
+#include "Edits.hpp"
 #include "Filter.hpp"
 #include "Fixture.hpp"
 #include "Listing.hpp"
 #include "Marks.hpp"
 #include "Paths.hpp"
 #include "Preset.hpp"
+#include "TextFile.hpp"
 
 class CatalogTest : public QObject {
     Q_OBJECT
@@ -23,6 +28,16 @@ class CatalogTest : public QObject {
                                 "    category: a\n    requires:\n      machines: [" + machine.toUtf8() + "]\n" + needs + "    load:\n" + load;
         if (!Catalog::parse(text, fx.file(), &one, &error)) qFatal("%s", qPrintable(error));
         return preset::plan(one, one.programs[0], one.programs[0].variants[0], machine);
+    }
+
+    QByteArray edited(const QByteArray& text, const QList<edits::Change>& changes, QString* why = nullptr) const {
+        QByteArray out;
+        Catalog result;
+        QString error;
+        const bool ok = edits::edit(text, fx.file(), changes, &out, &result, &error);
+        if (why) *why = error;
+        else if (!ok) qFatal("%s", qPrintable(error));
+        return out;
     }
 
 private slots:
@@ -228,6 +243,168 @@ private slots:
         const marks::Change x{marks::Change::Note, "snake", {}, 0, {}, {}, kept};
         QVERIFY2(marks::edit(Fixture::text(), fx.file(), x, &out, &result, &error), qPrintable(error));
         QCOMPARE(result.find("snake")->variants[0].work.note, kept);
+    }
+    void editsKeys() {
+        const QByteArray t = Fixture::text();
+        const auto with = [&](const char* from, const char* to) { return QByteArray(t).replace(from, to); };
+        QCOMPARE(edited(t, {{"snake", {}, {"name"}, edits::text("Boa: the sequel")}}), with("name: Snake", "name: 'Boa: the sequel'"));
+        QCOMPARE(edited(t, {{"snake", {}, {"name"}, edits::text("Snake")}}), t);
+        // A text of several lines, longer and shorter
+        QCOMPARE(edited(t, {{"snake", {}, {"abstract"}, edits::verbatim("One.\n\nTwo\n# three")}}),
+                 with("      First paragraph.\n\n      Second paragraph.\n", "      One.\n\n      Two\n      # three\n"));
+        QCOMPARE(edited(t, {{"disk", {}, {"abstract"}, edits::verbatim("Short")}}), with("abstract: Copies files.", "abstract: |\n      Short"));
+        // New ones in the order of the format, and away again
+        QByteArray u = edited(t, {{"snake", {}, {"details"}, edits::verbatim("More")}, {"snake", {}, {"rights"}, edits::text("Free")},
+                                  {"disk", "big", {"tagline"}, edits::text("80 KB")}});
+        QVERIFY(u.contains("      Second paragraph.\n    details: |\n      More\n    category: games\n"));
+        QVERIFY(u.contains("    rights: Free\n    requires:"));
+        QVERIFY(u.contains("        name: Big\n        tagline: '80 KB'\n        requires:"));
+        QCOMPARE(edited(u, {{"snake", {}, {"details"}, {}}, {"snake", {}, {"rights"}, {}}, {"disk", "big", {"tagline"}, {}}}), t);
+        QCOMPARE(edited(t, {{"snake", {}, {"authors"}, edits::list({"Ann", "Bob, Jr."})}}), with("[Ann]", "[Ann, 'Bob, Jr.']"));
+        QCOMPARE(edited(t, {{"byhand", {}, {"known-problem"}, {}}}), with("    known-problem: It is slow\n", ""));
+        QString why;
+        edited(t, {{"snake", {}, {"name"}, {}}}, &why);
+        QVERIFY2(why.contains("\"name\" is missing"), qPrintable(why));
+        edited(t, {{"gone", {}, {"name"}, edits::text("x")}}, &why);
+        QVERIFY(why.contains("no longer has this program"));
+        // Windows' line ends stay
+        const QByteArray crlf = edited(QByteArray(t).replace("\n", "\r\n"), {{"snake", {}, {"abstract"}, edits::verbatim("a\nb")}});
+        QVERIFY(crlf.contains("abstract: |\r\n      a\r\n      b\r\n    category"));
+        QCOMPARE(crlf.count('\n'), crlf.count("\r\n"));
+    }
+    void editsStepsAndHardware() {
+        QByteArray t = Fixture::text();
+        t.replace("      - basic: snake.bas\n      - type: RUN\n", "      # the game\n      - basic: snake.bas   # listing\n      # starts it\n      - type: RUN\n");
+        Catalog now;
+        QString error;
+        QVERIFY(Catalog::parse(t, fx.file(), &now, &error));
+        QList<Step> l = now.find("snake")->variants[0].load;
+        Step code;
+        code.kind = Step::MachineCode;
+        code.text = "plain.bin";
+        code.address = 0xC100;
+        l.insert(1, code);
+        Step line;
+        line.kind = Step::Type;
+        line.text = "NEW \"S0:\",&2782";
+        line.mode = "pro";
+        l.prepend(line);
+        const QByteArray u = edited(t, {{"snake", {}, {"load"}, edits::steps(l)}});
+        QVERIFY2(u.contains("    load:\n      - type: NEW \"S0:\",&2782\n        mode: pro\n      # the game\n      - basic: snake.bas   # listing\n"
+                            "      - machine-code: plain.bin\n        address: 0xC100\n      # starts it\n      - type: RUN\n        mode: run\n    tested:"), u);
+        QCOMPARE(edited(u, {{"snake", {}, {"load"}, edits::steps(now.find("snake")->variants[0].load)}}), t);
+        // Written differently, but the same
+        QCOMPARE(edited(QByteArray(t).replace("0xC110", "0xc110"), {{"disk", "big", {"load"}, edits::steps(now.find("disk")->variants[1].load)}}),
+                 QByteArray(t).replace("0xC110", "0xc110"));
+        Hardware h = now.find("disk")->variants[1].needs;
+        h.printer = {"CE-150", "CE-1600P"};
+        h.ram = 0;
+        QVERIFY(edited(t, {{"disk", "big", {"requires"}, edits::hardware(h)}}).contains("          machines: [PC-1600]\n          printer: [CE-150, CE-1600P]\n        load:"));
+        Document web;
+        web.url = "https://example.org/a.pdf";
+        web.title = "Manual";
+        const QByteArray d = edited(t, {{"disk", {}, {"documents"}, edits::documents(now.find("disk")->documents + QList<Document>{web})}});
+        QVERIFY(d.contains("    documents:\n      - { file: disk.pdf, title: Manual, language: [de] }\n      - url: https://example.org/a.pdf\n        title: Manual\n    requires:"));
+        QVERIFY(Catalog::parse(d, fx.file(), &now, &error));
+        QCOMPARE(now.find("disk")->documents[1], web);
+    }
+    void noticesOthers() {
+        const QByteArray t = Fixture::text(), u = QByteArray(t).replace("Eat and grow", "Other");
+        QVERIFY(!edits::untouched(t, u, {{"snake", {}, {"tagline"}, {}}}));
+        QVERIFY(edits::untouched(t, u, {{"snake", {}, {"name"}, {}}, {"disk", {}, {"tagline"}, {}}}));
+    }
+    void formTexts() {
+        const QString wide = "One two three\nfour.\n\n- a\n- b\n\n```\nx\n\n  y\n```";
+        QCOMPARE(edits::joined(wide), "One two three four.\n\n- a\n- b\n\n```\nx\n\n  y\n```");
+        QCOMPARE(edits::wrapped(edits::joined(wide), 14), wide);
+        QCOMPARE(edits::wrapped("aaaa bbbb - cccc", 9), "aaaa bbbb -\ncccc");   // no list by accident
+        Hardware h;
+        h.ram = 80;
+        h.slot1 = QStringList{"CE-163F"};
+        h.slot1Ram = 32;
+        h.printer = QStringList{"CE-150", "CE-1600P"};
+        h.other = "a switch";
+        QCOMPARE(edits::fields(h), QStringList({"80", "CE-163F, 32 KB", "", "CE-150, CE-1600P", "", "", "a switch"}));
+        QCOMPARE(edits::hardware(edits::fields(h)), h);
+        QVERIFY(edits::isMemory(" 48 kb") && !edits::isMemory("much") && !edits::isMemory("0"));
+        QCOMPARE(edits::address("&c0c5"), 0xC0C5);
+        QVERIFY(!edits::address("RUN"));
+        QCOMPARE(edits::shown(*edits::defines("A=1, B = 0x10")), "A=1, B=16");
+        QVERIFY(!edits::defines("A"));
+        QCOMPARE(edits::kindOf("x/A.ASM"), Step::Assembly);
+        QCOMPARE(edits::kindOf("a.bbin"), Step::Basic);
+        QVERIFY(!edits::kindOf("a.pdf"));
+        QVERIFY(edits::isUrl("https://example.org") && !edits::isUrl("https://"));
+        QCOMPARE(c.path(c.named(fx.at("x/y.md"))), c.path("x/y.md"));
+        QVERIFY(edits::writable("PRINT \"it's\"") && edits::writable("../x  y.bas"));
+        QVERIFY(!edits::writable("\"it's\": 1") && !edits::writable("a\nb") && !edits::writable(""));
+    }
+    void machinesAsInTheSchema() {
+        QFile f(SCHEMA);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const auto defs = QJsonDocument::fromJson(f.readAll())["$defs"];
+        QCOMPARE(edits::kMachines, defs["machines"]["items"]["enum"].toVariant().toStringList());
+    }
+    void keepsTheBytesOfATextFile() {
+        const auto after = [&](const QByteArray& data, const char* from, const char* to) {
+            fx.write("t.txt", data);
+            const TextFile t = TextFile::read(fx.at("t.txt"));
+            return t.with(QString(t.text).replace(from, to));
+        };
+        QCOMPARE(after("10 A\r\n20 B\r\n\x1a", "B", "C\nD"), "10 A\r\n20 C\r\nD\r\n\x1a");
+        QCOMPARE(after("\xef\xbb\xbf" "a\rb", "b", "\u00dc"), "\xef\xbb\xbf" "a\r\u00dc");
+        QCOMPARE(after("a\nb\r\nc\n", "x", "y"), "a\nb\r\nc\n");   // unchanged
+        fx.write("t.txt", "\x81");
+        QVERIFY(!TextFile::read(fx.at("t.txt")).utf8);
+        QVERIFY(!TextFile::read(fx.at("none.txt")).there);
+        QCOMPARE(TextFile().with("a\n"), "a\n");
+    }
+    void assembly() {
+        const Listing l = Listing::assembly("a: ld a,';'  ; x\n\n  ex af,af' ; y\n");
+        QCOMPARE(l.lines.size(), 3);
+        QCOMPARE(l.lines[2].number, "3");
+        QCOMPARE(l.lines[0].parts.size(), 1);
+        QCOMPARE(l.lines[0].parts[0].start, 13);
+        QCOMPARE(l.lines[2].parts[0].start, 12);
+    }
+    // With CATALOG_FILE: the keys of every entry of that catalog can be changed, and back. Nothing is written. It takes
+    // 20 s; CATALOG_PART=0/6 to 5/6 are its parts, to run at the same time.
+    void editsARealCatalog() {
+        QFile f(qEnvironmentVariable("CATALOG_FILE"));
+        if (!f.open(QIODevice::ReadOnly)) QSKIP("CATALOG_FILE is not set");
+        const QByteArray t = f.readAll();
+        Catalog all;
+        QString error;
+        QVERIFY2(Catalog::parse(t, f.fileName(), &all, &error), qPrintable(error));
+        const auto roundTrip = [&](const QList<edits::Change>& there, const QList<edits::Change>& back, const QString& id) {
+            QByteArray u, v;
+            Catalog r;
+            if (!edits::edit(t, f.fileName(), there, &u, &r, &error) || !edits::edit(u, f.fileName(), back, &v, &r, &error))
+                qFatal("%s: %s", qPrintable(id), qPrintable(error));
+            if (v != t) {
+                const auto a = t.split('\n'), b = v.split('\n');
+                qsizetype i = 0;
+                while (i < a.size() && i < b.size() && a[i] == b[i]) ++i;
+                qWarning("%s, line %d: %s / %s", qPrintable(id), int(i + 1), a.value(i).constData(), b.value(i).constData());
+            }
+        };
+        const QStringList part = qEnvironmentVariable("CATALOG_PART", "0/1").split('/');
+        for (qsizetype i = part[0].toInt(); i < all.programs.size(); i += qMax(1, part.value(1).toInt())) {
+            const Program& p = all.programs[i];
+            roundTrip({{p.id, {}, {"name"}, edits::text("X: 'y'")}, {p.id, {}, {"abstract"}, edits::verbatim("x\n\ny")}},
+                      {{p.id, {}, {"name"}, edits::text(p.name)}, {p.id, {}, {"abstract"}, edits::verbatim(edits::wrapped(edits::joined(p.abstract), 114))}}, p.id);
+            for (const Variant& v : p.variants) {
+                QList<Step> load = v.load;
+                load.prepend(load.takeLast());
+                load.append(v.load.first());
+                roundTrip({{p.id, v.id, {"load"}, edits::steps(load)}}, {{p.id, v.id, {"load"}, edits::steps(v.load)}}, p.id + '.' + v.id);
+                Hardware h = v.needs;
+                h.other = "x";
+                h.ram = 7;
+                const QString owner = v.own.contains("requires") ? v.id : QString();
+                roundTrip({{p.id, owner, {"requires"}, edits::hardware(h)}}, {{p.id, owner, {"requires"}, edits::hardware(v.needs)}}, p.id + '.' + v.id + " requires");
+            }
+        }
     }
     void listing() {
         QFile f(fx.at("snake.bas"));

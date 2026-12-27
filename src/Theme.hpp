@@ -24,6 +24,7 @@ struct Colours {
     QColor warnBg, warnInk, warnEdge, running;
     QColor keyword, string, number, found;  // the BASIC listing
     QColor star, starEdge, todo, todoInk;   // the owner's marks
+    QColor bad;                             // what is wrong in a form
     // As they are on the ground of a selected row.
     Colours onSelected() const;
 };

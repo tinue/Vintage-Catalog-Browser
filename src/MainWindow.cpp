@@ -2,6 +2,7 @@
 
 #include <QApplication>
 #include <QCloseEvent>
+#include <QFile>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -20,6 +21,7 @@
 #include <QTimer>
 
 #include "DetailPanel.hpp"
+#include "Edits.hpp"
 #include "Emulator.hpp"
 #include "FilterPanel.hpp"
 #include "Paths.hpp"
@@ -145,11 +147,15 @@ MainWindow::MainWindow(Emulator* emulator, QWidget* parent) : QMainWindow(parent
     connect(filterPanel_, &FilterPanel::cleared, this, [this] { setFilter({}); });
     connect(noneClear_, &QPushButton::clicked, this, [this] { setFilter({}); });
     connect(list_->selectionModel(), &QItemSelectionModel::currentChanged, this, [this](const QModelIndex& i) {
-        if (const Program* p = model_->at(i.row()); p && i.isValid() && p->id != selected_) select(p->id);
+        if (const Program* p = model_->at(i.row()); p && i.isValid() && p->id != selected_) {
+            if (!detail_->form()) return select(p->id);
+            // Not in the middle of the click: a question may come up.
+            QTimer::singleShot(0, this, [this, id = p->id] { select(id); });
+        }
     });
     const auto fromWall = [this](const QModelIndex& i) {
         if (const Program* p = wallModel_->at(i.row())) {
-            select(p->id);
+            select(p->id);   // the wall is only there without a form
             setWall(false);
         }
     };
@@ -157,6 +163,9 @@ MainWindow::MainWindow(Emulator* emulator, QWidget* parent) : QMainWindow(parent
     connect(wallView_, &QListView::activated, this, fromWall);
     connect(detail_, &DetailPanel::launched, this, &MainWindow::launch);
     connect(detail_, &DetailPanel::back, this, [this] { setReading(false); });
+    connect(detail_, &DetailPanel::editWanted, this, &MainWindow::edit);
+    connect(detail_, &DetailPanel::saveWanted, this, &MainWindow::save);
+    connect(detail_, &DetailPanel::editing, save_, &QAction::setEnabled);
     connect(detail_, &DetailPanel::marked, this, &MainWindow::mark);
     connect(detail_, &DetailPanel::retried, this, [this] { if (unsaved_) mark(marks::Change(*unsaved_)); });
     connect(emulator_, &Emulator::opened, this, [this](const QString& preset) {
@@ -179,6 +188,8 @@ void MainWindow::buildMenu() {
     recent_ = file->addMenu("Open &Recent");
     reload_ = file->addAction("&Reload", QKeySequence("Ctrl+R"), this, [this] { openOrTell(catalog_.file); });
     reload_->setEnabled(false);
+    save_ = file->addAction("&Save", QKeySequence::Save, this, &MainWindow::save);
+    save_->setEnabled(false);
     file->addSeparator();
     file->addAction("&Quit", QKeySequence::Quit, qApp, &QApplication::closeAllWindows)->setMenuRole(QAction::QuitRole);
     QMenu* view = menuBar()->addMenu("&View");
@@ -215,6 +226,7 @@ void MainWindow::openOrTell(const QString& file) {
 
 bool MainWindow::open(const QString& file, QString* error) {
     detail_->commitNote();
+    if (!detail_->leave()) return true;   // the user stays with the form: nothing to complain about
     Catalog c;
     if (!Catalog::read(file, &c, error)) return false;
     const bool same = c.file == catalog_.file;
@@ -261,6 +273,8 @@ void MainWindow::restore() {
 }
 
 void MainWindow::setFilter(const Filter& f) {
+    // For another machine other editions are shown.
+    if (f.machine != filter_.machine && !detail_->leave()) return filterPanel_->show(filter_);
     filter_ = f;
     showPrograms();
 }
@@ -325,6 +339,10 @@ void MainWindow::mark(const marks::Change& c) {
         marks::apply(catalog_, c);
         return showChanged();
     }
+    if (detail_->form()) {   // the rest is read when the form is closed
+        marks::apply(catalog_, c);
+        return showChanged();
+    }
     // Somebody else has changed the file too.
     if (!open(catalog_.file, &error)) detail_->setUnsaved("Catalog", error);
 }
@@ -342,22 +360,93 @@ void MainWindow::showChanged() {
     list_->verticalScrollBar()->setValue(at);
 }
 
-void MainWindow::select(const QString& id) {
+// ── Editing ───────────────────────────────────────────────────────────────
+
+static std::optional<QByteArray> contents(const QString& file) {
+    QFile f(file);
+    if (!f.open(QIODevice::ReadOnly)) return {};
+    return f.readAll();
+}
+
+void MainWindow::edit(Form::Kind kind) {
+    detail_->commitNote();
+    if (!detail_->program()) return;
+    // The form starts with what the file says now.
+    const QString id = detail_->program()->id;
+    Catalog now;
+    QString error;
+    if (!Catalog::read(catalog_.file, &now, &error) || (now != catalog_ && !open(catalog_.file, &error))) {
+        QMessageBox box(QMessageBox::Warning, kTitle, "The catalog file can't be edited now.", QMessageBox::Ok, this);
+        box.setInformativeText(error);
+        box.exec();
+        return;
+    }
+    if (!detail_->program() || detail_->program()->id != id) return;   // it is no longer in the file
+    edited_ = contents(catalog_.file).value_or(QByteArray());
+    detail_->begin(kind);
+}
+
+bool MainWindow::replaceChanged(const QString& what) {
+    QMessageBox box(QMessageBox::Warning, kTitle, what + " has changed on the disk.", QMessageBox::NoButton, this);
+    box.setTextFormat(Qt::PlainText);
+    box.setInformativeText("Somebody has changed it since you began to edit. If you replace it, that change is lost.");
+    QPushButton* replace = box.addButton("Replace", QMessageBox::DestructiveRole);
+    QPushButton* stay = box.addButton("Keep Editing", QMessageBox::RejectRole);
+    box.setDefaultButton(stay);
+    box.setEscapeButton(stay);
+    box.exec();
+    return box.clickedButton() == replace;
+}
+
+void MainWindow::save() {
+    Form* form = detail_->form();
+    if (!form || !form->complete()) return;
+    const Form::Result r = form->result();
+    // The catalog before the text file, as far as questions go
+    const auto now = contents(catalog_.file);
+    if (!r.changes.isEmpty() && now && !edits::untouched(edited_, *now, r.changes) && !replaceChanged("The entry in the catalog")) return;
+    if (!r.file.isEmpty()) {
+        const QString name = paths::name(r.file);
+        const auto there = contents(r.file);
+        if (!r.fresh && there && *there != r.was && *there != r.data && !replaceChanged(name)) return;
+        if (r.fresh && QFileInfo::exists(r.file)) return detail_->setRefused(name, "There is a file with this name already.");
+        if (!edits::write(r.file, r.data)) return detail_->setRefused(name, "The file can't be written.");
+    }
+    Catalog result;
+    QString error;
+    if (!r.changes.isEmpty() && !edits::save(catalog_.file, r.changes, &result, &error)) {
+        if (r.fresh) QFile::remove(r.file);   // just made; the next try makes it again
+        return detail_->setRefused("Changes", error);
+    }
+    detail_->end();
+    const int at = list_->verticalScrollBar()->value();
+    if (!open(catalog_.file, &error)) return detail_->setUnsaved("Catalog", error);
+    list_->verticalScrollBar()->setValue(at);
+}
+
+void MainWindow::select(QString id) {
+    if (id != selected_ && !detail_->leave()) return showSelected();
     detail_->commitNote();
     selected_ = id;
     detail_->show(catalog_.find(id), filter_.machine);
+    showSelected();
+    list_->viewport()->update();
+    setWall(wall_);
+}
+
+void MainWindow::showSelected() {
     const QSignalBlocker quiet(list_->selectionModel());
-    const int row = model_->rowOf(id);
+    const int row = model_->rowOf(selected_);
     if (row < 0) list_->selectionModel()->clear();
     else if (list_->currentIndex().row() != row) {
         list_->selectionModel()->setCurrentIndex(model_->index(row), QItemSelectionModel::ClearAndSelect);
         list_->scrollTo(model_->index(row));
     }
     list_->viewport()->update();
-    setWall(wall_);
 }
 
 void MainWindow::setWall(bool on) {
+    if (on && !wall_ && !detail_->leave()) on = false;
     wall_ = on;
     asList_->setChecked(!on);
     asWall_->setChecked(on);
@@ -439,6 +528,7 @@ void MainWindow::changeEvent(QEvent* e) {
 }
 
 void MainWindow::closeEvent(QCloseEvent* e) {
+    if (!detail_->leave()) return e->ignore();
     detail_->commitNote();
     QSettings().setValue("window/geometry", browsing_.isEmpty() ? saveGeometry() : browsing_);
     QMainWindow::closeEvent(e);

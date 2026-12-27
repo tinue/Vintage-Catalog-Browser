@@ -1,6 +1,7 @@
 // Words for the user that several parts need.
 #pragma once
 
+#include <QHash>
 #include <QLocale>
 #include <QStringList>
 
@@ -10,6 +11,21 @@ namespace text {
 inline QString language(const QString& code) {
     const QLocale::Language l = QLocale::codeToLanguage(code);
     return l == QLocale::AnyLanguage ? code : QLocale::languageToString(l);
+}
+// And back; empty if there is none of this name.
+inline QString languageCode(const QString& name) {
+    static const QHash<QString, QString> codes = [] {
+        QHash<QString, QString> all;
+        for (int i = QLocale::C + 1; i <= QLocale::LastLanguage; ++i) {
+            const auto l = QLocale::Language(i);
+            const QString code = QLocale::languageToCode(l);
+            if (code.size() != 2) continue;
+            all[code] = code;
+            all[QLocale::languageToString(l).toLower()] = code;
+        }
+        return all;
+    }();
+    return codes.value(name.trimmed().toLower());
 }
 inline QString languages(const QStringList& codes, const QString& between) {
     QStringList s;

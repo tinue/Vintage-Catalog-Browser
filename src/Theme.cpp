@@ -28,6 +28,7 @@ Colours light() {
     c.warnBg = "#f6e2c0"; c.warnInk = "#5c3900"; c.warnEdge = "#b9812c";
     c.keyword = "#7a2418"; c.string = "#2f5e24"; c.number = "#234e78"; c.found = "#f3d98a";
     c.star = "#d4683a"; c.starEdge = "#9e4a22"; c.todo = "#ee9820"; c.todoInk = "#2b1c00";
+    c.bad = "#8f2a22";
     return c;
 }
 
@@ -45,6 +46,7 @@ Colours dark() {
     c.warnBg = "#3d2e14"; c.warnInk = "#f4c070";
     c.keyword = "#f0a070"; c.string = "#a9d398"; c.number = "#9cc4ea"; c.found = "#6b4e12";
     c.star = c.starEdge = "#e0784a";
+    c.bad = "#e8846a";
     return c;
 }
 
@@ -67,6 +69,10 @@ QPushButton[look="primary"] { color: %onAccent; border-color: %accentDeep; min-h
 QPushButton[look="primary"]:pressed { background: %accentLo; }
 QPushButton[look="primary"]:focus { border: 2px solid %accentDeep; }
 QPushButton[look="primary"]:disabled { color: %off; background: %disabled; border-color: %hair; }
+QPushButton[look="save"] { border: 2px solid %accent; min-height: 24px; }
+QPushButton[look="save"]:focus { border: 2px solid %accentDeep; }
+QPushButton[look="square"] { padding: 0; min-width: 26px; max-width: 26px; }
+QPushButton[look="bare"] { padding: 0; border: 1px solid transparent; background: transparent; min-width: 18px; max-width: 18px; min-height: 20px; }
 QPushButton[look="left"], QPushButton[look="right"] { background: transparent; color: %bandInk; border: 1px solid %bandLine;
     padding: 0 14px; min-height: 28px; }
 QPushButton[look="left"] { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 0; }
@@ -77,6 +83,7 @@ QPushButton[look="left"]:disabled, QPushButton[look="right"]:disabled { backgrou
 QPushButton[look="tab"] { background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0;
     padding: 0 14px; min-height: 29px; }
 QPushButton[look="tab"]:checked { border-bottom-color: %accent; }
+QPushButton[look="tab"][weak="true"] { color: %fg3; }
 QPushButton[look="tab"]:focus { background: %well; }
 QPushButton[look="tab"]:disabled { color: %off; background: transparent; border-color: transparent; }
 QListView#programs { background: %field; border: 1px solid %hair; outline: 0; }
@@ -91,6 +98,13 @@ QFrame#document { background: %field; border: 1px solid %hair; border-radius: 4p
 QFrame#alert QLabel { color: %warnInk; }
 QFrame#rule { background: %hair; border: 0; }
 QLabel#small { color: %fg3; }
+QLabel#wrong { color: %bad; }
+QLineEdit[bad="true"] { background: %field; color: %fg; border: 1px solid %bad; border-radius: 4px; padding: 2px 0; }
+QPlainTextEdit#area { background: %field; color: %fg; border: 1px solid %hair; border-radius: 4px; padding: 4px; }
+QPlainTextEdit#area:focus { border-color: %accent; }
+QPlainTextEdit#area[bad="true"] { border-color: %bad; }
+QFrame#card { background: %well; border: 1px solid %hair; border-radius: 4px; }
+QFrame#chip { background: %field; border: 1px solid %edge; border-radius: 4px; min-height: 24px; max-height: 24px; }
 QLabel#tagline { color: %fg2; }
 QStatusBar { background: %statusBar; color: %fg2; border-top: 1px solid %hair; }
 QStatusBar::item { border: 0; }
@@ -99,7 +113,7 @@ QStatusBar QLabel { padding: 0 8px; color: %fg2; }
     const std::pair<const char*, QColor> names[] = {
         // Longer names first: %band2 before %band.
         {"%accentDeep", c.accentDeep}, {"%accentHi", c.accentHi}, {"%accentLo", c.accentLo}, {"%accent", c.accent},
-        {"%off", c.off},
+        {"%off", c.off}, {"%bad", c.bad},
         {"%bandInk", c.bandInk}, {"%bandLine", c.bandLine}, {"%band", c.band}, {"%button1", c.button1}, {"%button2", c.button2},
         {"%disabled", c.disabled}, {"%edge", c.edge}, {"%warnBg", c.warnBg}, {"%warnInk", c.warnInk}, {"%warnEdge", c.warnEdge},
         {"%fg2", c.fg2}, {"%fg3", c.fg3}, {"%fg", c.fg}, {"%field", c.field}, {"%ground", c.ground}, {"%hair", c.hair},

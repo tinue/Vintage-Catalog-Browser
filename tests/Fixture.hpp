@@ -17,6 +17,10 @@ struct Fixture {
         QFile f(at(name));
         if (!f.open(QIODevice::WriteOnly) || f.write(data) != data.size()) qFatal("cannot write %s", qPrintable(name));
     }
+    QByteArray read(const QString& name) const {
+        QFile f(at(name));
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }
     // A machine code file for the PC-1600, with its header.
     static QByteArray code(const char* startHex) {
         QByteArray h = QByteArray::fromHex("ff10000010") + QByteArray(6, '\0') + QByteArray::fromHex(startHex);

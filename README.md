@@ -2,8 +2,8 @@
 
 A desktop program to browse a catalog of programs for Sharp pocket computers and start them in Calc-U-1600.
 
-Open a catalog with **File > Open Catalog…** (a `*.catalog.yaml` file). The program remembers it. After you edit the
-catalog, choose **File > Reload**.
+Open a catalog with **File > Open Catalog…** (a `*.catalog.yaml` file). The program remembers it. After you change the
+file in another program, choose **File > Reload**.
 
 **Launch** gives the program to the installed Calc-U-1600. It uses the preset that the catalog names, or makes one from the
 entry's `requires` and `load` keys. Only these formal keys count. If the entry has
@@ -17,8 +17,28 @@ can be loaded, Launch is off and the line below the button says why. Launching w
   line below them takes a note. The list shows the status of the whole program.
 - **Launches** are counted when Calc-U-1600 has opened the program.
 
-Nothing else in the file changes, and what somebody else wrote into it meanwhile stays. If the file can't be written, the
-window says so. Launching still works.
+If the file can't be written, the window says so. Launching still works.
+
+## Edit a program
+
+**Edit**, under the stars, opens a form for the tab you are in. **Save** (Cmd+S) writes it, **Cancel** gives it up. If you
+go elsewhere with changes, the window asks first.
+
+| Tab | What you edit |
+|---|---|
+| About | Name, tagline, description, category, authors and so on. For a program with editions, the form shows what belongs to all of them and what only to this one |
+| Instructions | The text of the Markdown file. Without one, **Write instructions** makes a new file, **Link a file…** names one that is there |
+| Source | The text of the listing (`.bas`) or assembly source (`.asm`). Machine code and tokenized BASIC have no text to edit |
+| Manual | The list of manuals: files or web addresses |
+| Setup | Machines, the steps of Launch, hardware, presets and whether the program was started with these steps |
+
+- **Change link…**, on Instructions and Source, names another file. Files are never moved or deleted.
+- When you change the steps, the machines or the needs in Setup, *Started with these steps* is cleared. Tick it again after
+  a test. Another file for Launch clears it too.
+- Only UTF-8 files can be edited. Their line ends stay as they are.
+
+Marks and Edit change only the lines concerned in the catalog file: comments, order and everything else stay. If somebody
+else has changed the same entry or text file while you were editing, the window asks before it replaces that.
 
 ## Build
 
@@ -42,7 +62,8 @@ the JSON schema and `check_catalog.py`, which checks a catalog.
 | `tools/compare_catalog.py build/catalog-tool CATALOG` | Compares what the browser reads with what PyYAML reads |
 | `build/catalog-tool presets CATALOG FOLDER` | Writes the preset of every program, and why the others have none |
 | `tools/run_presets.py CALCU FOLDER` | Runs these presets in Calc-U's command line harness and lists errors |
-| `CATALOG_FILE=CATALOG CATALOG_SHOTS=FOLDER QT_QPA_PLATFORM=cocoa build/WindowTest shots` | Saves pictures of the window, light and dark |
+| `CATALOG_FILE=CATALOG build/CatalogTest editsARealCatalog` | Edits every program of the catalog in memory and checks that nothing else changes. `CATALOG_PART=0/6` to `5/6` split it, to run at the same time |
+| `CATALOG_FILE=CATALOG CATALOG_SHOTS=FOLDER QT_QPA_PLATFORM=cocoa build/WindowTest shots` | Saves pictures of the window, light and dark. `CATALOG_LOOK=light` or `dark` for one of them |
 | `CATALOG_FILE=CATALOG CATALOG_LAUNCH=1 QT_QPA_PLATFORM=cocoa build/WindowTest reallyLaunches` | Launches two programs in the installed Calc-U-1600; quit it at the end. It counts these launches in the catalog |
 
 ## License
