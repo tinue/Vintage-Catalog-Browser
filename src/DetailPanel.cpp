@@ -87,7 +87,7 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     line_->setAccessibleName("How it is loaded");
     line_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     v->addWidget(line_);
-    notes_ = label("", theme::body(13));
+    notes_ = label("notes", theme::body(13));
     v->addSpacing(8);
     v->addWidget(notes_);
     v->addSpacing(8);
@@ -118,6 +118,7 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     v->addSpacing(8);
     v->addWidget(hint_);
 
+    for (QLabel* l : {name_, tagline_, warning_, notes_, hint_}) l->setTextInteractionFlags(Qt::TextSelectableByMouse);
     connect(back_, &QPushButton::clicked, this, &DetailPanel::back);
     connect(go_, &QPushButton::clicked, this, &DetailPanel::launched);
     connect(edition_, &QComboBox::activated, this, [this] {
@@ -238,7 +239,10 @@ void DetailPanel::showLaunch() {
         notes += h.typed ? QString("<span style=\"font-family:'%1'\">%2</span>").arg(theme::mono(13).family(), text) : text;
     }
     notes_->setTextFormat(Qt::RichText);
-    notes_->setText("<b>You do:</b> " + notes.join(arrow));
+    // A line for each step: a triple click takes one, without its number.
+    notes_->setText(notes.size() == 1 ? "<b>You do:</b> " + notes[0]
+                                      : "<p style=\"margin:0\"><b>You do:</b></p><ol style=\"margin:0; -qt-list-indent:0\"><li style=\"margin-left:20px\">" +
+                                            notes.join("</li><li style=\"margin-left:20px\">") + "</li></ol>");
     notes_->setVisible(!notes.isEmpty());
     go_->setText(reader_ && running_ ? "Start again" : "Launch");
     go_->setEnabled(installed_ && launch_.possible());
@@ -254,6 +258,7 @@ void DetailPanel::showLaunch() {
 static QLabel* paragraphs(const QString& markdown) {
     QLabel* l = label("", theme::body(14), markdown);
     l->setTextFormat(Qt::MarkdownText);
+    l->setTextInteractionFlags(Qt::TextBrowserInteraction);
     l->setOpenExternalLinks(true);
     l->setMaximumWidth(kTextWidth);
     return l;

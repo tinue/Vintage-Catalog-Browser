@@ -1,5 +1,6 @@
 // The window, with a stand-in for the emulator. With CATALOG_SHOTS=<folder> and CATALOG_FILE=<catalog> it also
 // saves pictures of a real catalog in the window, to compare with the design.
+#include <QClipboard>
 #include <QComboBox>
 #include <QLabel>
 #include <QLineEdit>
@@ -159,6 +160,22 @@ private slots:
         QVERIFY(!w->reading());
         QCOMPARE(w->size(), before);
         QVERIFY(button("About"));
+    }
+    void copiesAStep() {
+        fx->write("steps.catalog.yaml", Fixture::text().replace("      - note: Insert the disk\n",
+                  "      - note: Insert the disk\n      - type: OPEN 1\n        mode: run\n      - type: RUN\n        mode: run\n"));
+        QString error;
+        QVERIFY2(w->open(fx->at("steps.catalog.yaml"), &error), qPrintable(error));
+        w->select("byhand");
+        QCoreApplication::processEvents();
+        auto* notes = w->findChild<QLabel*>("notes");
+        QVERIFY(notes->isVisible());
+        const QPoint at(40, notes->height() * 5 / 8);   // the third of four lines
+        QTest::mouseDClick(notes, Qt::LeftButton, {}, at);
+        QTest::mouseClick(notes, Qt::LeftButton, {}, at);
+        QCOMPARE(notes->selectedText().trimmed(), "OPEN 1");
+        QTest::keySequence(notes, QKeySequence::Copy);
+        QCOMPARE(QGuiApplication::clipboard()->text().trimmed(), "OPEN 1");
     }
     void theReaderHasRoomForTheButton() {
         w->select("disk");   // with editions
