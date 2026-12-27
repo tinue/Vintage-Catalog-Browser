@@ -309,6 +309,7 @@ void DetailPanel::showButtons() {
     const QString why = on && program_ ? tabbed_[tab_]->readOnly() : QString();
     edit_->setEnabled(why.isEmpty());
     edit_->setToolTip(why);
+    emit buttonsChanged();
 }
 
 // ── Editing ───────────────────────────────────────────────────────────────
@@ -438,4 +439,5 @@ void DetailPanel::showLaunch() {
                    : !problem_.isEmpty() ? problem_
                    : running_ ? "Uses the Calc-U-1600 that is open. Its current machine is replaced." + then
                               : "Starts Calc-U-1600 in its own window." + then);
+    emit buttonsChanged();
 }

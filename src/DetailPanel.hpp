@@ -49,6 +49,12 @@ public:
     Tab tab() const { return tab_; }
     void setTab(Tab t);
     const Launch& launch() const { return launch_; }
+    // For the menu, which presses them.
+    QPushButton* tabButton(Tab t) const { return tabs_[t]; }
+    QPushButton* launchButton() const { return go_; }
+    QPushButton* backButton() const { return back_; }
+    QPushButton* editButton() const { return edit_; }
+    QPushButton* cancelButton() const { return cancel_; }
     SourceView* source() const { return tabbed_[Source]->view(); }
     SourceView* preset() const { return tabbed_[Preset]->view(); }
     SourceView* raw() const { return tabbed_[Raw]->view(); }
@@ -61,6 +67,7 @@ signals:
     void editWanted(Form::Kind kind);
     void saveWanted();                     // of the form
     void editing(bool on);
+    void buttonsChanged();                 // which there are, or can be pressed
 
 protected:
     void resizeEvent(QResizeEvent* e) override;

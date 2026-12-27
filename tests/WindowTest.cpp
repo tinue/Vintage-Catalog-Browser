@@ -4,6 +4,8 @@
 #include <QClipboard>
 #include <QComboBox>
 #include <QMenu>
+#include <QMenuBar>
+#include <QRegularExpression>
 #include <QLabel>
 #include <QMimeData>
 #include <QLineEdit>
@@ -18,6 +20,7 @@
 #include <QTimer>
 #include <memory>
 
+#include "AboutDialog.hpp"
 #include "DetailPanel.hpp"
 #include "Emulator.hpp"
 #include "Fixture.hpp"
@@ -87,6 +90,14 @@ class WindowTest : public QObject {
             if (b->text() == text && b->isVisible()) return b;
         qFatal("There is no %s", qPrintable(text));
     }
+    QAction* item(const QString& menu, const QString& text) const {
+        const auto plain = [](QString s) { return s.remove('&'); };
+        for (QAction* m : w->menuBar()->actions())
+            if (plain(m->text()) == menu)
+                for (QAction* a : m->menu()->actions())
+                    if (plain(a->text()) == text) return a;
+        qFatal("There is no %s > %s", qPrintable(menu), qPrintable(text));
+    }
     // Presses this button of the question that comes up next.
     void answer(const QString& with) const {
         QTimer::singleShot(0, w.get(), [with] {
@@ -126,6 +137,87 @@ private slots:
         w->select("snake");
         QVERIFY(w->open(fx->file(), &error));   // Reload keeps the place
         QCOMPARE(w->detail()->program()->id, "snake");
+    }
+    void offersWhatCanBeDone() {
+        w->select("snake");
+        QVERIFY(item("File", "Reload")->isEnabled());
+        QVERIFY(item("Program", "Launch")->isEnabled());
+        QVERIFY(!item("Program", "Back to Catalog")->isEnabled());
+        QVERIFY(!item("Program", "Cancel Editing")->isEnabled());
+        QVERIFY(!item("Edit", "Clear Search and Filters")->isEnabled());
+        for (const char* tab : {"About", "Setup"}) QCOMPARE(item("View", tab)->menuRole(), QAction::NoRole);
+        item("View", "Source")->trigger();
+        QCOMPARE(w->detail()->tab(), DetailPanel::Source);
+        QVERIFY(item("View", "Source")->isChecked());
+
+        item("Program", "Edit This Tab")->trigger();
+        QVERIFY(w->detail()->form());
+        QVERIFY(!item("Program", "Launch")->isEnabled());
+        QVERIFY(item("File", "Save")->isEnabled());
+        item("Program", "Cancel Editing")->trigger();
+        QVERIFY(!w->detail()->form());
+
+        item("Program", "Rating")->menu()->actions().at(4)->trigger();
+        QCOMPARE(w->detail()->program()->rating, 4);
+
+        item("View", "As Displays")->trigger();
+        QVERIFY(!item("Program", "Launch")->isEnabled());
+        QVERIFY(!item("View", "Source")->isEnabled());
+        item("View", "As List")->trigger();
+        Filter f;
+        f.search = "grow";
+        w->setFilter(f);
+        item("Edit", "Clear Search and Filters")->trigger();
+        QCOMPARE(w->filter(), Filter{});
+
+        item("Program", "Launch")->trigger();
+        QVERIFY(w->reading());
+        QVERIFY(!item("Edit", "Find")->isEnabled());
+        QVERIFY(!item("View", "Setup")->isEnabled());
+        item("Program", "Back to Catalog")->trigger();
+        QVERIFY(!w->reading());
+    }
+    void editsFromTheMenu() {
+        w->activateWindow();
+        auto* search = w->findChild<QLineEdit*>();
+        search->setText("grow");
+        search->setFocus();
+        QTRY_COMPARE(QApplication::focusWidget(), search);
+        item("Edit", "Select All")->trigger();
+        item("Edit", "Cut")->trigger();
+        QCOMPARE(search->text(), "");
+        item("Edit", "Paste")->trigger();
+        QCOMPARE(search->text(), "grow");
+        item("Edit", "Undo")->trigger();
+        QCOMPARE(search->text(), "");
+        // With the screenshot form the key is for the form, wherever the focus is.
+        copyScreen({2102, 425}, {156, 32}, {0, 0});
+        w->select("snake");
+        w->detail()->begin(Form::About);
+        const auto pictures = [this] { return w->detail()->form()->result().pictures.size(); };
+        const auto before = pictures();
+        field("Name")->setFocus();
+        item("Edit", "Paste")->trigger();
+        QCOMPARE(pictures(), before + 1);
+        w->detail()->end();
+    }
+    void forgetsTheRecentOnes() {
+        QMenu* recent = item("File", "Open Recent")->menu();
+        QTRY_VERIFY(recent->isEnabled());
+        recent->actions().last()->trigger();
+        QTRY_VERIFY(!recent->isEnabled());
+        QVERIFY(!w->catalog().file.isEmpty());
+    }
+    void tellsItsVersion() {
+        const QRegularExpression form(R"(^\d+\.\d+\.\d+ \((unknown|(pre-)?[0-9a-f]+(-dirty)?)\)$)");
+        QVERIFY2(form.match(AboutDialog::version()).hasMatch(), qPrintable(AboutDialog::version()));
+        QCOMPARE(item("Help", "About Sharp Catalog Browser")->menuRole(), QAction::AboutRole);
+        AboutDialog about;
+        about.show();
+        QVERIFY(std::ranges::any_of(about.findChildren<QLabel*>(), [](QLabel* l) { return l->text().contains(AboutDialog::version()); }));
+        for (auto* b : about.findChildren<QPushButton*>())
+            if (b->text() == "Copy") b->click();
+        QCOMPARE(QApplication::clipboard()->text(), AboutDialog::support());
     }
     void searches() {
         auto* search = w->findChild<QLineEdit*>();
@@ -1052,6 +1144,10 @@ private slots:
             const QSize before = w->size();
             w->resize(w->minimumSize());
             shot("smallest");
+            AboutDialog about;
+            about.show();
+            QTest::qWait(50);
+            QVERIFY(about.grab().save(QDir(folder).filePath(dark ? "about-dark.png" : "about.png")));
             w->resize(before);
         }
     }

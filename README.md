@@ -19,6 +19,9 @@ can be loaded, Launch is off and the line below the button says why. Launching w
 
 If the file can't be written, the window says so. Launching still works.
 
+**The menus** have everything that the buttons do: *View* changes between list, displays and the tabs, *Program* launches,
+edits and rates the program that is shown.
+
 ## Filter by type of program
 
 | Type of program | Shows the entries that |
@@ -82,6 +85,10 @@ so far, built on the Mac itself.
 | `release --local` | Builds the app, signs and notarizes it and installs it in `/Applications`. Nothing goes to GitHub |
 | `release` | Runs the tests, does the same and publishes the DMG as a pre-release on GitHub |
 | `packaging/macos/make-dmg.sh --no-notarize` | Makes the DMG only, signed: to try the packaging |
+
+**About** shows the version and its build, such as `0.9.0 (pre-7fb686d)`. The version is `APP_VERSION` in `CMakeLists.txt`.
+The build is the commit, from the local git at each build. It has no `pre-` once the version's entry in `CHANGELOG.md` has
+a date or the commit has the tag `v0.9.0`, and it ends in `-dirty` if there were changes that are not committed.
 
 The app runs on the macOS that its Qt was built for, and later. Homebrew's Qt is for the macOS of the Mac that builds.
 

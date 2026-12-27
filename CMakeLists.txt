@@ -60,7 +60,18 @@ add_library(browser STATIC
   src/Page.cpp         src/Page.hpp          # the tabs of a program
   src/DetailPanel.cpp  src/DetailPanel.hpp   # one program, and Launch
   src/Emulator.hpp                           # Calc-U-1600
+  src/AboutDialog.cpp  src/AboutDialog.hpp   # the version
+  src/Links.hpp                              # the project on the web
   src/MainWindow.cpp   src/MainWindow.hpp)
+# The commit, looked up at each build
+add_custom_target(build_id
+  COMMAND ${CMAKE_COMMAND} -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR} -DVERSION=${APP_VERSION}
+          -DHEADER=${CMAKE_CURRENT_BINARY_DIR}/generated/BuildId.h -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/build-id.cmake
+  BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/generated/BuildId.h
+  COMMENT "Build ID" VERBATIM)
+add_dependencies(browser build_id)
+target_include_directories(browser PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+target_compile_definitions(browser PUBLIC APP_VERSION="${APP_VERSION}")
 target_link_libraries(browser PUBLIC catalog Qt6::Widgets Qt6::Svg)
 if(APPLE)
   target_sources(browser PRIVATE src/Emulator.mm)
@@ -84,7 +95,6 @@ qt_add_resources(browser icon PREFIX / BASE packaging/linux FILES packaging/linu
 
 qt_add_executable(Sharp-Catalog-Browser MACOSX_BUNDLE WIN32 src/main.cpp)
 target_link_libraries(Sharp-Catalog-Browser PRIVATE browser)
-target_compile_definitions(Sharp-Catalog-Browser PRIVATE APP_VERSION="${PROJECT_VERSION}")
 set_target_properties(Sharp-Catalog-Browser PROPERTIES
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in
   MACOSX_BUNDLE_ICON_FILE AppIcon

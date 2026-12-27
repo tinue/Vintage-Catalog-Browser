@@ -1,13 +1,16 @@
 #include "MainWindow.hpp"
 
+#include <QActionGroup>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QDesktopServices>
 #include <QFile>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QItemSelectionModel>
+#include <QKeyEvent>
 #include <QLineEdit>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -19,9 +22,11 @@
 #include <QStatusBar>
 #include <QTimer>
 
+#include "AboutDialog.hpp"
 #include "DetailPanel.hpp"
 #include "Emulator.hpp"
 #include "FilterPanel.hpp"
+#include "Links.hpp"
 #include "Paths.hpp"
 #include "Pictures.hpp"
 #include "ProgramList.hpp"
@@ -165,6 +170,7 @@ MainWindow::MainWindow(Emulator* emulator, QWidget* parent) : QMainWindow(parent
     connect(detail_, &DetailPanel::editWanted, this, &MainWindow::edit);
     connect(detail_, &DetailPanel::saveWanted, this, &MainWindow::save);
     connect(detail_, &DetailPanel::editing, save_, &QAction::setEnabled);
+    connect(detail_, &DetailPanel::buttonsChanged, this, &MainWindow::showActions);
     connect(detail_, &DetailPanel::marked, this, &MainWindow::mark);
     connect(detail_, &DetailPanel::retried, this, [this] { if (unsaved_) mark(marks::Change(*unsaved_)); });
     connect(emulator_, &Emulator::opened, this, [this](const QString& preset) {
@@ -181,25 +187,131 @@ MainWindow::MainWindow(Emulator* emulator, QWidget* parent) : QMainWindow(parent
 }
 
 void MainWindow::buildMenu() {
+    // Without NoRole, macOS moves items that are called About or Setup into the application's menu.
+    const auto add = [this](QMenu* menu, const QString& text, const QKeySequence& key, auto slot) {
+        QAction* a = menu->addAction(text, key, this, slot);
+        a->setMenuRole(QAction::NoRole);
+        return a;
+    };
+    const auto press = [&](QMenu* menu, const QString& text, const QKeySequence& key, QPushButton* b) {
+        QAction* a = add(menu, text, key, [b] { b->click(); });
+        pressed_.append({a, b});
+        return a;
+    };
+    const auto web = [&](QMenu* menu, const QString& text, const char* url) {
+        return add(menu, text, {}, [url] { QDesktopServices::openUrl(QUrl(url)); });
+    };
+
     QMenu* file = menuBar()->addMenu("&File");
-    QAction* open = file->addAction("&Open Catalog…", QKeySequence::Open, this, &MainWindow::choose);
-    open->setMenuRole(QAction::NoRole);
+    add(file, "&Open Catalog…", QKeySequence::Open, &MainWindow::choose);
     recent_ = file->addMenu("Open &Recent");
-    reload_ = file->addAction("&Reload", QKeySequence("Ctrl+R"), this, [this] { openOrTell(open_.catalog.file); });
-    reload_->setEnabled(false);
-    save_ = file->addAction("&Save", QKeySequence::Save, this, &MainWindow::save);
+    reload_ = add(file, "Re&load", QKeySequence("Ctrl+R"), [this] { openOrTell(open_.catalog.file); });
+    folder_ = add(file, "Open Catalog &Folder", {}, [this] {
+        QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(open_.catalog.file).path()));
+    });
+    file->addSeparator();
+    save_ = add(file, "&Save", QKeySequence::Save, &MainWindow::save);
     save_->setEnabled(false);
     file->addSeparator();
     file->addAction("&Quit", QKeySequence::Quit, qApp, &QApplication::closeAllWindows)->setMenuRole(QAction::QuitRole);
-    QMenu* view = menuBar()->addMenu("&View");
-    view->addAction("&Find", QKeySequence::Find, this, [this] {
-        if (reading_) return;
+
+    // These go as keys to where the user is: each text, and the form that takes a screenshot, knows what they mean there.
+    QMenu* edit = menuBar()->addMenu("&Edit");
+    const auto key = [&](const QString& text, QKeySequence::StandardKey k) {
+        QAction* a = edit->addAction(text, k);
+        connect(a, &QAction::triggered, this, [a, k] {
+            QWidget* to = QApplication::focusWidget();
+            const QKeySequence keys(k);
+            if (!to || keys.isEmpty()) return;
+            QKeyEvent e(QEvent::KeyPress, keys[0].key(), keys[0].keyboardModifiers());
+            a->setEnabled(false);   // else Qt finds this shortcut again, without end
+            QApplication::sendEvent(to, &e);
+            a->setEnabled(true);
+        });
+    };
+    key("&Undo", QKeySequence::Undo);
+    key("&Redo", QKeySequence::Redo);
+    edit->addSeparator();
+    key("Cu&t", QKeySequence::Cut);
+    key("&Copy", QKeySequence::Copy);
+    key("&Paste", QKeySequence::Paste);
+    key("Select &All", QKeySequence::SelectAll);
+    edit->addSeparator();
+    find_ = add(edit, "&Find", QKeySequence::Find, [this] {
         search_->setFocus();
         search_->selectAll();
     });
-    view->addAction("As &List", QKeySequence("Ctrl+1"), this, [this] { if (!reading_) setWall(false); });
-    view->addAction("As &Displays", QKeySequence("Ctrl+2"), this, [this] { if (!reading_) setWall(true); });
+    clear_ = add(edit, "Clear &Search and Filters", {}, [this] { setFilter({}); });
+
+    QMenu* view = menuBar()->addMenu("&View");
+    const auto choice = [this](const QList<QAction*>& of) {
+        auto* group = new QActionGroup(this);
+        for (QAction* a : of) {
+            a->setCheckable(true);
+            group->addAction(a);
+        }
+    };
+    viewList_ = add(view, "As &List", QKeySequence("Ctrl+1"), [this] { setWall(false); });
+    viewWall_ = add(view, "As &Displays", QKeySequence("Ctrl+2"), [this] { setWall(true); });
+    choice({viewList_, viewWall_});
+    view->addSeparator();
+    QList<QAction*> tabs;
+    for (int i = 0; i < DetailPanel::kTabs; ++i) {
+        QPushButton* b = detail_->tabButton(DetailPanel::Tab(i));
+        tabs += press(view, b->text(), {}, b);
+    }
+    choice(tabs);
+
+    QMenu* program = menuBar()->addMenu("&Program");
+    press(program, "&Launch", QKeySequence("Ctrl+Return"), detail_->launchButton());
+    press(program, "&Back to Catalog", {}, detail_->backButton());
+    program->addSeparator();
+    press(program, "&Edit This Tab", QKeySequence("Ctrl+E"), detail_->editButton());
+    press(program, "&Cancel Editing", {}, detail_->cancelButton());
+    program->addSeparator();
+    rating_ = program->addMenu("&Rating");
+    for (int n = 0; n <= 5; ++n)
+        add(rating_, n ? QString(n, QChar(0x2605)) : "Not Rated", {}, [this, n] {
+            auto c = detail_->change(marks::Change::Rating);
+            c.stars = n;
+            mark(c);
+        });
+    choice(rating_->actions());
+    connect(rating_, &QMenu::aboutToShow, this, [this] {
+        if (const Program* p = detail_->program()) rating_->actions().at(p->rating)->setChecked(true);
+    });
+
+#ifdef Q_OS_MACOS
+    QMenu* window = menuBar()->addMenu("&Window");
+    add(window, "&Minimize", QKeySequence("Ctrl+M"), [this] { showMinimized(); });
+    add(window, "&Zoom", {}, [this] { isMaximized() ? showNormal() : showMaximized(); });
+#endif
+
+    QMenu* help = menuBar()->addMenu("&Help");
+    web(help, "Sharp Catalog Browser &Help", links::kHelp)->setShortcut(QKeySequence::HelpContents);
+    web(help, "Catalog &Format", links::kFormat);
+    web(help, "&Report a Problem", links::kIssues);
+    help->addSeparator();
+    add(help, "&About Sharp Catalog Browser", {}, [this] { AboutDialog(this).exec(); })->setMenuRole(QAction::AboutRole);
+    add(help, "About &Qt", {}, [] { QApplication::aboutQt(); })->setMenuRole(QAction::AboutQtRole);
     showRecent();
+}
+
+void MainWindow::showActions() {
+    const bool open = !open_.catalog.file.isEmpty(), browse = open && !reading_;
+    reload_->setEnabled(open);
+    folder_->setEnabled(open);
+    find_->setEnabled(browse);
+    clear_->setEnabled(browse && filter_ != Filter{});
+    viewList_->setEnabled(browse);
+    viewWall_->setEnabled(browse);
+    (wall_ ? viewWall_ : viewList_)->setChecked(true);
+    const bool shown = detail_->program() && !detail_->isHidden();
+    for (const auto& [action, button] : std::as_const(pressed_)) {
+        action->setEnabled(shown && button->isVisibleTo(detail_) && button->isEnabled());
+        if (action->isCheckable()) action->setChecked(button->isChecked());
+    }
+    rating_->setEnabled(shown);
 }
 
 void MainWindow::showRecent() {
@@ -207,6 +319,12 @@ void MainWindow::showRecent() {
     const QStringList files = QSettings().value("catalogs/recent").toStringList();
     for (const QString& f : files) recent_->addAction(paths::shown(f), this, [this, f] { openOrTell(f); });
     recent_->setEnabled(!files.isEmpty());
+    if (files.isEmpty()) return;
+    recent_->addSeparator();
+    recent_->addAction("&Clear Menu", this, [this] {
+        QSettings().remove("catalogs/recent");
+        QTimer::singleShot(0, this, &MainWindow::showRecent);   // not while its own action runs
+    });
 }
 
 void MainWindow::choose() {
@@ -258,7 +376,6 @@ void MainWindow::take(CatalogFile f) {
     file_->setText(paths::shown(open_.catalog.file));
     pages_->setCurrentIndex(1);
     band_->setEnabled(true);
-    reload_->setEnabled(true);
     if (reading_ && !open_.catalog.find(selected_)) setReading(false);
     showPrograms();
 
@@ -463,6 +580,7 @@ void MainWindow::setWall(bool on) {
     detail_->setVisible(detail_->program() && (reading_ || !on));
     if (browse && !on && list_->currentIndex().isValid())
         QTimer::singleShot(0, list_, [this] { list_->scrollTo(list_->currentIndex()); });
+    showActions();
 }
 
 void MainWindow::showEmulator() {

@@ -46,6 +46,7 @@ protected:
 
 private:
     void buildMenu();
+    void showActions();   // what the menu offers now
     void choose();
     void showRecent();
     void take(CatalogFile file);   // shows it from now on; no form is open
@@ -72,7 +73,9 @@ private:
     QByteArray browsing_;   // the window's place before it became the reader
 
     QMenu* recent_;
-    QAction *reload_, *save_;
+    QAction *reload_, *save_, *folder_, *find_, *clear_, *viewList_, *viewWall_;
+    QList<std::pair<QAction*, QPushButton*>> pressed_;   // items that press a button of the detail panel
+    QMenu* rating_;
     QStackedWidget* pages_;
     QWidget* band_;
     QLineEdit* search_;
