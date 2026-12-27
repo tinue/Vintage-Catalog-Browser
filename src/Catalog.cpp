@@ -10,6 +10,7 @@
 
 #include "Edits.hpp"
 #include "Marks.hpp"
+#include "Paths.hpp"
 #include "../vendor/Yaml.hpp"
 
 using calcu::formats::YamlNode;
@@ -202,18 +203,12 @@ Hardware hardware(const YamlNode& node, const char* what) {
 }
 
 Step step(const YamlNode& node) {
-    static const QList<QPair<const char*, Step::Kind>> kinds{{"basic", Step::Basic}, {"machine-code", Step::MachineCode},
-        {"assembly", Step::Assembly}, {"store", Step::Store}, {"type", Step::Type}, {"note", Step::Note}};
     Keys k(node, "load");
     Step s;
-    bool found = false;
-    for (const auto& [key, kind] : kinds)
-        if (!found && node.has(key)) {
-            s.kind = kind;
-            s.text = k.needText(key);
-            found = true;
-        }
-    if (!found) refuse(node, "load: unknown step");
+    const auto* key = std::find_if(std::begin(Step::kKeys), std::end(Step::kKeys), [&](const char* one) { return node.has(one); });
+    if (key == std::end(Step::kKeys)) refuse(node, "load: unknown step");
+    s.kind = Step::Kind(key - Step::kKeys);
+    s.text = k.needText(*key);
     const auto address = [&](const char* key) -> std::optional<quint32> {
         const auto n = k.number(key);
         if (!n) return {};
@@ -256,7 +251,7 @@ QList<Step> steps(Keys& k) {
     return all;
 }
 
-// The keys a variant replaces as a whole.
+// The keys a variant replaces as a whole, and which of them are there.
 void replaceable(Keys& k, Variant& v) {
     if (const QStringList l = k.list("authors"); !l.isEmpty()) v.authors = l;
     if (const QStringList l = k.list("language"); !l.isEmpty()) v.language = l;
@@ -264,6 +259,9 @@ void replaceable(Keys& k, Variant& v) {
     if (const QString s = k.text("rights"); !s.isEmpty()) v.rights = s;
     if (const YamlNode* n = k.find("requires")) v.needs = hardware(*n, "requires");
     if (const YamlNode* n = k.find("optional")) v.optional = hardware(*n, "optional");
+    v.own.clear();
+    for (const char* key : {"authors", "language", "source", "rights", "requires", "optional"})
+        if (k.find(key)) v.own += key;
 }
 
 Work work(const YamlNode& node) {
@@ -290,6 +288,18 @@ void loadable(Keys& k, Variant& v) {
     if (const YamlNode* n = k.find("work")) v.work = work(*n);
 }
 
+QString searched(const Program& p) {
+    static const QRegularExpression between("[\\s,;:.()\"/-]+");
+    QStringList all{p.tagline, p.abstract};
+    for (const Variant& v : p.variants) {
+        all += v.name;
+        all += v.authors;
+        for (const Step& s : v.load)
+            if (s.isFile()) all += paths::name(s.text);
+    }
+    return ' ' + all.join(' ').toLower().replace(between, " ");
+}
+
 Program program(const YamlNode& node) {
     const std::string id = node.isMap() && node.has("id") ? node.find("id")->scalar : "a program";
     Keys k(node, QString::fromStdString(id));
@@ -311,6 +321,7 @@ Program program(const YamlNode& node) {
     }
     Variant common;
     replaceable(k, common);
+    common.own.clear();   // the program's
     if (const YamlNode* n = k.find("variants")) {
         if (!n->isSeq() || n->seq.empty()) refuse(*n, "\"variants\" is not a list");
         QSet<QString> ids;
@@ -327,8 +338,6 @@ Program program(const YamlNode& node) {
             v.outputs = pictures(e, "outputs");
             v.instructions = e.text("instructions");
             v.documents = documents(e);
-            for (const char* key : {"authors", "language", "source", "rights", "requires", "optional"})
-                if (i.has(key)) v.own += key;
             replaceable(e, v);
             loadable(e, v);
             e.done();
@@ -341,6 +350,7 @@ Program program(const YamlNode& node) {
         p.variants.append(common);
     }
     k.done();
+    p.searched = searched(p);
     return p;
 }
 
@@ -390,15 +400,18 @@ bool Catalog::read(const QString& file, Catalog* out, QString* error) {
     return parse(f.readAll(), file, out, error);
 }
 
-bool Catalog::parse(const QByteArray& text, const QString& file, Catalog* out, QString* error) {
-    YamlNode root;
+bool Catalog::parse(const QByteArray& text, const QString& file, Catalog* out, QString* error, YamlNode* root) {
+    YamlNode own;
+    if (!root) root = &own;
+    *root = {};
     std::string why;
-    if (!calcu::formats::parseYaml(text.toStdString(), &root, &why)) {
+    if (!calcu::formats::parseYaml(text.toStdString(), root, &why)) {
+        *root = {};
         *error = QString::fromStdString(why);
         return false;
     }
     try {
-        Catalog c = catalog(root);
+        Catalog c = catalog(*root);
         c.file = QDir::cleanPath(QFileInfo(file).absoluteFilePath());
         *out = std::move(c);
         return true;

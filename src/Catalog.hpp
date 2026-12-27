@@ -8,6 +8,8 @@
 #include <QStringList>
 #include <optional>
 
+namespace calcu::formats { struct YamlNode; }
+
 struct Picture {
     QString file, caption;
     bool operator==(const Picture&) const = default;
@@ -36,6 +38,7 @@ struct Hardware {
 // One step of `load` (§5).
 struct Step {
     enum Kind { Basic, MachineCode, Assembly, Store, Type, Note };
+    static constexpr const char* kKeys[] = {"basic", "machine-code", "assembly", "store", "type", "note"};   // of each kind
     Kind kind = Note;
     QString text;   // the path, the line to type or the note
     std::optional<quint32> address, start;
@@ -43,6 +46,7 @@ struct Step {
     QString as;                           // of Store
     QString machine, mem, mem1, mem2;     // of Assembly
     QList<QPair<QString, qint64>> defines;
+    QList<QPair<const char*, QString>> modules() const { return {{"machine", machine}, {"mem", mem}, {"mem1", mem1}, {"mem2", mem2}}; }
     bool isFile() const { return kind <= Store; }
     bool operator==(const Step&) const = default;
 };
@@ -87,6 +91,8 @@ struct Program {
     QList<Document> documents;
     QList<Variant> variants;   // at least one
     int rating = 0;            // 0: not rated
+    QString searched;          // all but the name that a search looks at, its words separated by blanks
+    bool favorite() const { return rating == 5; }
     bool single() const { return variants.first().id.isEmpty(); }
 
     // The variants for a machine; all without one, or if none is for it.
@@ -116,7 +122,8 @@ struct Catalog {
 
     // Reads the file; on failure false, with a reason that names the line.
     static bool read(const QString& file, Catalog* out, QString* error);
-    static bool parse(const QByteArray& text, const QString& file, Catalog* out, QString* error);
+    // `root`: gets the text as YAML too; Null if it is none.
+    static bool parse(const QByteArray& text, const QString& file, Catalog* out, QString* error, calcu::formats::YamlNode* root = nullptr);
 
     // The absolute path of a file the catalog names.
     QString path(const QString& named) const;

@@ -11,7 +11,9 @@
 #include "Catalog.hpp"
 #include "Pictures.hpp"
 
+class QComboBox;
 class QMenu;
+class QScrollArea;
 namespace theme { struct Colours; }
 
 // A group box with its title on the frame.
@@ -47,7 +49,7 @@ private:
     QSizeF display(const pictures::Glass& g, int w) const;   // with its frame
     pictures::Shown look() const;
     QString file_;
-    QImage picture_;
+    pictures::Shown pasted_;   // if there is no file
     QStringList machines_;
     int highest_;
 };
@@ -212,10 +214,14 @@ QWidget* emptyState(const QString& title, const QStringList& paragraphs, const Q
 
 // A button of the design: "plain", "primary", "save", "square" and "bare" (a sign), "tab", or "left" and "right" of a pair.
 QPushButton* button(const QString& text, const char* look = "plain");
-// A label of a named style ("lcd", "small", "pill", "warning") that wraps.
+// A label of a named style ("lcd", "small", "wrong", "warning") that wraps.
 QLabel* label(const char* style, const QFont& font, const QString& text = {});
 // The heading of a field.
 QLabel* fieldName(const QString& text);
 QWidget* rule();
+// A drop-down that is no wider than its layout wants; `letters`: at least so many have room.
+QComboBox* choice(const QString& name, int letters = 0);
+// Rows that scroll, on the ground of the panel.
+QScrollArea* scrollArea(QLayout* rows);
 // Takes all widgets out and deletes them later: one may be what was clicked.
 void clearLayout(QLayout* layout);

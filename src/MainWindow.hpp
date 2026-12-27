@@ -54,6 +54,7 @@ private:
     void mark(const marks::Change& c);
     void edit(Form::Kind kind);
     void save();
+    void warn(const QString& what, const QString& why);
     bool replaceChanged(const QString& what);   // asks
     void showSelected();                        // in the list
     void showChanged();

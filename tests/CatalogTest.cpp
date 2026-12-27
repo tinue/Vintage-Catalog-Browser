@@ -21,13 +21,22 @@ class CatalogTest : public QObject {
         return preset::plan(c, *p, p->variants[variant], machine);
     }
     // A catalog with one program that has these steps.
-    Launch steps(const QByteArray& load, const QString& machine = "PC-1600", const QByteArray& needs = {}) const {
+    Catalog only(const QByteArray& load, const QString& machine = "PC-1600", const QByteArray& needs = {}) const {
         Catalog one;
         QString error;
         const QByteArray text = "format: sharp-program-catalog\nformat-version: 1\ncatalog-name: T\ncategories:\n  a: A\nprograms:\n  - id: x\n    name: X\n    tagline: x\n    abstract: x\n"
                                 "    category: a\n    requires:\n      machines: [" + machine.toUtf8() + "]\n" + needs + "    load:\n" + load;
         if (!Catalog::parse(text, fx.file(), &one, &error)) qFatal("%s", qPrintable(error));
+        return one;
+    }
+    Launch steps(const QByteArray& load, const QString& machine = "PC-1600", const QByteArray& needs = {}) const {
+        const Catalog one = only(load, machine, needs);
         return preset::plan(one, one.programs[0], one.programs[0].variants[0], machine);
+    }
+    static QStringList ids(const Catalog& c, const Filter& f) {
+        QStringList s;
+        for (const Program* p : f.apply(c)) s += p->id;
+        return s;
     }
 
     QByteArray edited(const QByteArray& text, const QList<edits::Change>& changes, QString* why = nullptr) const {
@@ -76,11 +85,7 @@ private slots:
         QVERIFY2(error.startsWith(line), qPrintable(error + " / " + line));
     }
     void filters() {
-        const auto ids = [&](const Filter& f) {
-            QStringList s;
-            for (const Program* p : f.apply(c)) s += p->id;
-            return s;
-        };
+        const auto ids = [&](const Filter& f) { return CatalogTest::ids(c, f); };
         QCOMPARE(ids({}), QStringList({"byhand", "disk", "snake"}));
         Filter f;
         f.search = "eat";
@@ -139,11 +144,7 @@ private slots:
         m.programs[1].rating = 3;
         m.programs[1].variants[1].launched = 1;
         m.programs[2].variants[0].work.parts[0] = Work::Todo;
-        const auto ids = [&](const Filter& f) {
-            QStringList s;
-            for (const Program* p : f.apply(m)) s += p->id;
-            return s;
-        };
+        const auto ids = [&](const Filter& f) { return CatalogTest::ids(m, f); };
         Filter f;
         f.category = Filter::kFavorites;
         QCOMPARE(ids(f), QStringList({"snake"}));
@@ -392,7 +393,7 @@ private slots:
         for (qsizetype i = part[0].toInt(); i < all.programs.size(); i += qMax(1, part.value(1).toInt())) {
             const Program& p = all.programs[i];
             roundTrip({{p.id, {}, {"name"}, edits::text("X: 'y'")}, {p.id, {}, {"abstract"}, edits::verbatim("x\n\ny")}},
-                      {{p.id, {}, {"name"}, edits::text(p.name)}, {p.id, {}, {"abstract"}, edits::verbatim(edits::wrapped(edits::joined(p.abstract), 114))}}, p.id);
+                      {{p.id, {}, {"name"}, edits::text(p.name)}, {p.id, {}, {"abstract"}, edits::prose(edits::joined(p.abstract), false)}}, p.id);
             for (const Variant& v : p.variants) {
                 QList<Step> load = v.load;
                 load.prepend(load.takeLast());
@@ -407,9 +408,7 @@ private slots:
         }
     }
     void listing() {
-        QFile f(fx.at("snake.bas"));
-        QVERIFY(f.open(QIODevice::ReadOnly));
-        const QByteArray data = f.readAll();
+        const QByteArray data = fx.read("snake.bas");
         QVERIFY(Listing::is(data));
         const Listing l = Listing::read(data);
         QVERIFY(l.utf8);
@@ -458,14 +457,6 @@ private slots:
         QCOMPARE(edits::entryText(more, "disk", &line), QByteArray(disk).replace("    tagline: Files\n", "    # mine\n\n    tagline: Files\n"));
     }
     void typesOfPrograms() {
-        const auto only = [](const QByteArray& load) {
-            Catalog one;
-            QString error;
-            const QByteArray text = "format: sharp-program-catalog\nformat-version: 1\ncatalog-name: T\ncategories:\n  a: A\nprograms:\n  - id: x\n    name: X\n"
-                                    "    tagline: x\n    abstract: x\n    category: a\n    requires:\n      machines: [PC-1600]\n    load:\n" + load;
-            if (!Catalog::parse(text, "/x.yaml", &one, &error)) qFatal("%s", qPrintable(error));
-            return one;
-        };
         const auto counts = [](const Catalog& c) {
             const auto n = Filter().perKind(c);
             return QList<int>{n.value(Filter::Any), n.value(Filter::WithProgram), n.value(Filter::Basic), n.value(Filter::Code), n.value(Filter::PresetOnly)};

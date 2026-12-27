@@ -1,7 +1,8 @@
 #include "Listing.hpp"
 
 #include <QRegularExpression>
-#include <QStringDecoder>
+
+#include "TextFile.hpp"
 
 static QByteArray withoutMark(const QByteArray& file) { return file.startsWith("\xef\xbb\xbf") ? file.mid(3) : file; }
 
@@ -61,10 +62,7 @@ QList<Listing::Part> Listing::parts(const QString& text) {
 // The lines counted. `remark`: where in a line the remark starts, or -1.
 static Listing counted(const QByteArray& file, int first, int (*remark)(const QString&)) {
     Listing l;
-    QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
-    QString text = utf8.decode(withoutMark(file));
-    l.utf8 = !utf8.hasError();
-    text.replace("\r\n", "\n").replace('\r', '\n');
+    QString text = decoded(withoutMark(file), &l.utf8);
     if (text.endsWith('\n')) text.chop(1);
     for (const QString& s : text.split('\n')) {
         Listing::Line line{QString::number(l.lines.size() + first), s, {}};
@@ -104,11 +102,8 @@ Listing Listing::yaml(const QByteArray& file, int firstLine) {
 
 Listing Listing::read(const QByteArray& file) {
     Listing l;
-    QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
-    QString text = utf8.decode(withoutMark(file));
-    l.utf8 = !utf8.hasError();
+    QString text = decoded(withoutMark(file), &l.utf8);
     text.remove(QChar(0x1a));   // the end of file of CP/M and the PC-1600
-    text.replace("\r\n", "\n").replace('\r', '\n');
     static const QRegularExpression numbered("^\\s*(\\d+)\\s?(.*)$");
     for (const QString& s : text.split('\n')) {
         if (s.trimmed().isEmpty()) continue;

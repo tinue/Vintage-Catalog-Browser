@@ -16,7 +16,6 @@
 #include <QPlainTextEdit>
 #include <QRegularExpression>
 #include <QResizeEvent>
-#include <QStyle>
 #include <QTextDocument>
 #include <QTimer>
 #include <QUrl>
@@ -31,7 +30,6 @@
 
 using edits::Change;
 
-static constexpr int kWidth = 120;        // of a line in the catalog
 static constexpr int kTagline = 80;
 static constexpr int kNarrow = 480;       // below it a step takes two rows
 static constexpr auto kSources = "Programs (*.bas *.asm *.bin *.bbin *.bbas);;All files (*)";
@@ -51,14 +49,6 @@ QLineEdit* lineEdit(const QString& name, const QString& text, bool mono = false)
     e->setMinimumWidth(60);
     e->setCursorPosition(0);
     return e;
-}
-
-QComboBox* choice(const QString& name, int letters = 6) {
-    auto* b = new QComboBox;
-    b->setAccessibleName(name);
-    b->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-    b->setMinimumContentsLength(letters);
-    return b;
 }
 
 // "All editions" or "This edition"; the data is the ID of the variant.
@@ -101,6 +91,19 @@ QVBoxLayout* titled(const QString& title, QWidget* w) {
 }
 
 QLabel* hint(const QString& text) { return label("small", theme::body(12), text); }
+
+// What is wrong, hidden until there is something.
+QLabel* wrongLabel(const QString& text = {}) {
+    QLabel* l = label("wrong", theme::body(12), text);
+    l->hide();
+    return l;
+}
+// True if nothing is wrong.
+bool tell(QLabel* l, const QString& why) {
+    l->setText(why);
+    l->setVisible(!why.isEmpty());
+    return why.isEmpty();
+}
 
 // The text as it was typed: toPlainText would turn special spaces into plain ones.
 QString typed(const QPlainTextEdit* e) {
@@ -145,10 +148,8 @@ public:
     // True if nothing is wrong.
     bool tell(const QString& wrong) {
         wrong_ = wrong;
-        hint_->setObjectName(wrong.isEmpty() ? "small" : "wrong");
+        theme::setStyle(hint_, wrong.isEmpty() ? "small" : "wrong");
         hint_->setText(wrong.isEmpty() ? help_ : wrong);
-        hint_->style()->unpolish(hint_);
-        hint_->style()->polish(hint_);
         hint_->setVisible(!hint_->text().isEmpty());
         setWrong(editor(), !wrong.isEmpty());
         return wrong.isEmpty();
@@ -186,7 +187,7 @@ QStringList languageCodes(const QString& s) {
 
 class AboutForm : public Form {
 public:
-    explicit AboutForm(const Place& place) : Form(About, place) {
+    explicit AboutForm(const Place& place) : Form(place) {
         const Program& p = program();
         const Variant& v = edition();
         auto* rows = column(nullptr, 14);
@@ -271,8 +272,7 @@ public:
         };
         const auto prose = [&](Field* f, const QString& before, const QString& variant, const char* key) {
             if (!f || f->text() == edits::joined(before)) return;
-            const int indent = variant.isEmpty() ? 6 : 10;
-            r.changes += change(variant, key, edits::verbatim(edits::wrapped(f->text(), kWidth - indent)));
+            r.changes += change(variant, key, edits::prose(f->text(), !variant.isEmpty()));
         };
         line(name_, p.name, {}, "name");
         line(tagline_, p.tagline, {}, "tagline");
@@ -401,10 +401,8 @@ private:
     }
 
     void tellPaste(const QString& s, bool wrong) {
-        pasteHint_->setObjectName(wrong ? "wrong" : "small");
+        theme::setStyle(pasteHint_, wrong ? "wrong" : "small");
         pasteHint_->setText(s);
-        pasteHint_->style()->unpolish(pasteHint_);
-        pasteHint_->style()->polish(pasteHint_);
     }
 
     void paste(const QImage& picture) {
@@ -421,15 +419,8 @@ private:
 
     // The file of each one. A new one lies beside the other pictures, else in `img` beside the program.
     QStringList pictureFiles() const {
-        QString folder, name = program().id;
-        for (const Step& s : edition().load)
-            if (s.isFile()) {
-                static const QRegularExpression suffix("\\.[^./]*$");
-                name = paths::name(s.text).remove(suffix);
-                folder = s.text.left(s.text.lastIndexOf('/') + 1);
-                break;
-            }
-        folder += "img/";
+        const QString beside = besideProgram(), name = paths::name(beside);
+        QString folder = beside.chopped(name.size()) + "img/";
         if (const auto there = edition().screenshots + program().screenshots; !there.isEmpty())
             folder = there[0].file.left(there[0].file.lastIndexOf('/') + 1);
         QStringList all;
@@ -469,9 +460,8 @@ private:
                 h->addWidget(view, 0, Qt::AlignTop);
             }
             auto* v = column(nullptr, 4);
-            Card c{lineEdit("Caption", s.caption), label("wrong", theme::body(12), "It needs a caption.")};
+            Card c{lineEdit("Caption", s.caption), wrongLabel("It needs a caption.")};
             c.caption->setPlaceholderText("What it shows");
-            c.wrong->hide();
             v->addLayout(titled("Caption", c.caption));
             v->addWidget(c.wrong);
             auto* line = row();
@@ -542,25 +532,17 @@ private:
 
 class TextForm : public Form {
 public:
-    TextForm(Kind kind, const Place& place) : Form(kind, place) {
+    TextForm(Kind kind, const Place& place) : Form(place) {
         const Variant& v = edition();
         const bool source = kind != Instructions;   // or a preset
-        const QString named = v.instructions.isEmpty() ? program().instructions : v.instructions;
+        const QString named = program().instructionsOf(v).value(0);
         fresh_ = !source && named.isEmpty();
         if (!fresh_) path_ = source ? place.source->file : place.catalog->path(named);
         auto* rows = column(this, 10);
         rows->setContentsMargins(0, 12, 0, 12);
         if (fresh_) {
-            // Beside the program, under its name
-            QString beside = program().id;
-            for (const Step& s : v.load)
-                if (s.isFile()) {
-                    beside = s.text;
-                    break;
-                }
-            static const QRegularExpression suffix("\\.[^./]*$");
             auto* top = row(12);
-            name_ = lineEdit("New file", beside.remove(suffix) + ".md", true);
+            name_ = lineEdit("New file", besideProgram() + ".md", true);
             top->addLayout(titled("New file", name_), 1);
             connect(name_, &QLineEdit::textChanged, this, [this] { edited(); });
             if (!single()) {
@@ -589,8 +571,7 @@ public:
         shown_ = typed(text_);
         connect(text_, &QPlainTextEdit::textChanged, this, [this] { edited(); });
         rows->addWidget(text_, 1);
-        wrong_ = label("wrong", theme::body(12));
-        wrong_->hide();
+        wrong_ = wrongLabel();
         rows->addWidget(wrong_);
         started();
     }
@@ -621,9 +602,7 @@ protected:
         else if (!f.dir().exists()) why = "There is no folder " + paths::shown(f.path());
         setWrong(name_, !why.isEmpty());
         if (why.isEmpty() && typed(text_).trimmed().isEmpty()) why = "Nothing written yet.";
-        wrong_->setText(why);
-        wrong_->setVisible(!why.isEmpty());
-        return why.isEmpty();
+        return tell(wrong_, why);
     }
 
 private:
@@ -663,7 +642,7 @@ void fromHeader(const QString& file, QString* address, QString* start) {
 
 class LinkForm : public Form {
 public:
-    LinkForm(Kind kind, const Place& place) : Form(kind, place) {
+    LinkForm(Kind kind, const Place& place) : Form(place) {
         const Variant& v = edition();
         source_ = kind == SourceLink;
         auto* rows = column(nullptr, 12);
@@ -673,7 +652,7 @@ public:
             if (step_ >= 0) before_ = v.load[step_].text;
         } else {
             variant_ = v.instructions.isEmpty() ? QString() : v.id;
-            before_ = v.instructions.isEmpty() ? program().instructions : v.instructions;
+            before_ = program().instructionsOf(v).value(0);
         }
         auto* file = column();
         auto* fields = row();
@@ -682,8 +661,7 @@ public:
         auto* pick = button("Choose…");
         fields->addWidget(path_, 1);
         fields->addWidget(pick);
-        wrong_ = label("wrong", theme::body(12));
-        wrong_->hide();
+        wrong_ = wrongLabel();
         file->addWidget(fieldName("File"));
         file->addLayout(fields);
         file->addWidget(wrong_);
@@ -769,10 +747,8 @@ protected:
         const QString why = source_ && !kindOf()                       ? "Choose a .bas, .asm or .bin file."
                             : !source_ && !path().endsWith(".md")      ? "Choose a Markdown file, .md"
                                                                        : wrongFile(path(), before_);
-        wrong_->setText(why);
-        wrong_->setVisible(!why.isEmpty());
         setWrong(path_, !why.isEmpty());
-        bool ok = why.isEmpty();
+        bool ok = tell(wrong_, why);
         if (source_ && kindOf() == Step::MachineCode) {
             ok &= address_->tell(edits::address(address_->text()) ? "" : "For example 0x4100");
             ok &= start_->tell(start_->text().trimmed().isEmpty() || edits::address(start_->text()) ? "" : "For example 0x4100");
@@ -827,7 +803,7 @@ class ManualForm : public Form {
     };
 
 public:
-    explicit ManualForm(const Place& place) : Form(Manual, place) {
+    explicit ManualForm(const Place& place) : Form(place) {
         const auto take = [&](const QList<Document>& l, const QString& variant) {
             for (const Document& d : l) {
                 papers_.append({d.title, text::languages(d.language, ", "), d.url.isEmpty() ? d.file : d.url, variant});
@@ -896,9 +872,7 @@ protected:
             setWrong(cards_[i].path, !why.isEmpty());
             if (!title) why = "It needs a title.";
             else if (!language.isEmpty()) why = language;
-            cards_[i].wrong->setText(why);
-            cards_[i].wrong->setVisible(!why.isEmpty());
-            ok &= why.isEmpty();
+            ok &= tell(cards_[i].wrong, why);
         }
         return ok;
     }
@@ -918,10 +892,9 @@ private:
             auto* v = new QVBoxLayout(box);
             v->setContentsMargins(10, 8, 10, 10);
             v->setSpacing(6);
-            Card c{lineEdit("Title", p.title), lineEdit("Language", p.language), lineEdit("File or web address", p.path, true), label("wrong", theme::body(12))};
+            Card c{lineEdit("Title", p.title), lineEdit("Language", p.language), lineEdit("File or web address", p.path, true), wrongLabel()};
             c.language->setPlaceholderText("English");
             c.path->setPlaceholderText("docs/manual.pdf or https://…");
-            c.wrong->hide();
             auto* top = row(8);
             top->addLayout(titled("Title", c.title), 3);
             top->addLayout(titled("Language", c.language), 2);
@@ -986,7 +959,6 @@ class SetupForm : public Form {
     struct Draft {
         Step::Kind kind = Step::Type;
         QString text, address, start, mode = "run", as, machine, mem, mem1, mem2, defines;
-        bool operator==(const Draft&) const = default;
         Draft() = default;
         explicit Draft(const Step& s)
             : kind(s.kind), text(s.text), address(edits::hex(s.address)), start(edits::hex(s.start)), mode(s.mode.isEmpty() ? "run" : s.mode), as(s.as),
@@ -1015,7 +987,7 @@ class SetupForm : public Form {
     };
 
 public:
-    explicit SetupForm(const Place& place) : Form(Setup, place) {
+    explicit SetupForm(const Place& place) : Form(place) {
         const Variant& v = edition();
         for (const Step& s : v.load) {
             steps_ += Draft(s);
@@ -1032,8 +1004,7 @@ public:
         auto* chips = new QWidget;
         chips_ = new FlowLayout(chips, 6);
         machines->addWidget(chips);
-        machinesWrong_ = label("wrong", theme::body(12), "At least one machine.");
-        machinesWrong_->hide();
+        machinesWrong_ = wrongLabel("At least one machine.");
         machines->addWidget(machinesWrong_);
         rows->addLayout(machines);
 
@@ -1043,8 +1014,7 @@ public:
         steps->addLayout(stepRows_);
         auto* more = row(10);
         auto* add = button("Add a step");
-        stepsWrong_ = label("wrong", theme::body(12), "At least one step.");
-        stepsWrong_->hide();
+        stepsWrong_ = wrongLabel("At least one step.");
         more->addWidget(add);
         more->addWidget(stepsWrong_, 1);
         more->addStretch();
@@ -1088,8 +1058,7 @@ public:
         presets->addWidget(presetHint_);
         presetRows_ = column(nullptr, 5);
         presets->addLayout(presetRows_);
-        presetWrong_ = label("wrong", theme::body(12));
-        presetWrong_->hide();
+        presetWrong_ = wrongLabel();
         presets->addWidget(presetWrong_);
         auto* addPreset = button("Add a preset");
         presets->addWidget(addPreset, 0, Qt::AlignLeft);
@@ -1163,9 +1132,7 @@ protected:
         for (qsizetype i = 0; i < steps_.size(); ++i) {
             const QString why = wrong(steps_[i]);
             setWrong(lines_[i].text, !why.isEmpty());
-            lines_[i].wrong->setText(why);
-            lines_[i].wrong->setVisible(!why.isEmpty());
-            ok &= why.isEmpty();
+            ok &= tell(lines_[i].wrong, why);
         }
         QString why;
         for (qsizetype i = 0; i < presets_.size(); ++i) {
@@ -1173,9 +1140,7 @@ protected:
             setWrong(presetLines_[i], !one.isEmpty());
             if (why.isEmpty()) why = one;
         }
-        presetWrong_->setText(why);
-        presetWrong_->setVisible(!why.isEmpty());
-        return ok && why.isEmpty();
+        return tell(presetWrong_, why) && ok;
     }
     void resizeEvent(QResizeEvent* e) override {
         Form::resizeEvent(e);
@@ -1370,8 +1335,7 @@ private:
             }
             const int from = narrow_ ? 1 : 2;
             if (QWidget* extra = extras(i)) g->addWidget(extra, at++, from, 1, narrow_ ? 2 : 1);
-            l.wrong = label("wrong", theme::body(12));
-            l.wrong->hide();
+            l.wrong = wrongLabel();
             g->addWidget(l.wrong, at, from, 1, narrow_ ? 2 : 1);
             lines_ += l;
             stepRows_->addWidget(box);
@@ -1474,8 +1438,6 @@ QString stepName(Step::Kind kind) {
     return names[kind];
 }
 
-Form::Form(Kind kind, const Place& place) : kind_(kind), place_(place) {}
-
 Form* Form::create(Kind kind, const Place& place) {
     switch (kind) {
         case About: return new AboutForm(place);
@@ -1503,18 +1465,17 @@ void Form::edited() {
 QScrollArea* Form::scrolled(QLayout* rows) {
     auto* outside = new QVBoxLayout(this);
     outside->setContentsMargins(0, 0, 0, 0);
-    auto* area = new QScrollArea;
-    area->setObjectName("about");
-    area->setWidgetResizable(true);
-    area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    auto* inside = new QWidget;
-    inside->setObjectName("inside");
-    inside->setAttribute(Qt::WA_StyledBackground);
     rows->setContentsMargins(0, 12, 14, 12);
-    inside->setLayout(rows);
-    area->setWidget(inside);
+    QScrollArea* area = scrollArea(rows);
     outside->addWidget(area);
     return area;
+}
+
+QString Form::besideProgram() const {
+    static const QRegularExpression suffix("\\.[^./]*$");
+    for (const Step& s : edition().load)
+        if (s.isFile()) return QString(s.text).remove(suffix);
+    return program().id;
 }
 
 QString Form::wrongFile(const QString& typed, const QString& before) const {

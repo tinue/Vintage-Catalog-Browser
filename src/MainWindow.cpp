@@ -11,7 +11,6 @@
 #include <QLineEdit>
 #include <QMenuBar>
 #include <QMessageBox>
-#include <QSaveFile>
 #include <QScreen>
 #include <QScrollBar>
 #include <QSettings>
@@ -28,6 +27,7 @@
 #include "Pictures.hpp"
 #include "ProgramList.hpp"
 #include "Text.hpp"
+#include "TextFile.hpp"
 #include "Theme.hpp"
 
 static constexpr auto kTitle = "Sharp Program Catalog";
@@ -219,8 +219,12 @@ void MainWindow::choose() {
 void MainWindow::openOrTell(const QString& file) {
     QString error;
     if (open(file, &error)) return;
-    QMessageBox box(QMessageBox::Warning, kTitle, QString("%1 could not be opened.").arg(paths::name(file)), QMessageBox::Ok, this);
-    box.setInformativeText(paths::shown(file) + "\n" + error);
+    warn(QString("%1 could not be opened.").arg(paths::name(file)), paths::shown(file) + "\n" + error);
+}
+
+void MainWindow::warn(const QString& what, const QString& why) {
+    QMessageBox box(QMessageBox::Warning, kTitle, what, QMessageBox::Ok, this);
+    box.setInformativeText(why);
     box.exec();
 }
 
@@ -304,7 +308,7 @@ void MainWindow::showPrograms() {
     list_->setVisible(!found.isEmpty());
     noneBox_->setVisible(found.isEmpty());
     showNone(filter_.category == Filter::kFavorites &&
-             std::none_of(catalog_.programs.cbegin(), catalog_.programs.cend(), [](const Program& p) { return p.rating == 5; }));
+             std::none_of(catalog_.programs.cbegin(), catalog_.programs.cend(), [](const Program& p) { return p.favorite(); }));
     // The chosen program stays, also when the filter leaves it out.
     if (!catalog_.find(selected_)) selected_ = found.isEmpty() ? QString() : found.first()->id;
     select(selected_);
@@ -335,11 +339,7 @@ void MainWindow::mark(const marks::Change& c) {
         Catalog expected = catalog_;
         same = marks::apply(expected, c) && expected == now;
     }
-    if (same) {
-        marks::apply(catalog_, c);
-        return showChanged();
-    }
-    if (detail_->form()) {   // the rest is read when the form is closed
+    if (same || detail_->form()) {   // the rest is read when the form is closed
         marks::apply(catalog_, c);
         return showChanged();
     }
@@ -362,12 +362,6 @@ void MainWindow::showChanged() {
 
 // ── Editing ───────────────────────────────────────────────────────────────
 
-static std::optional<QByteArray> contents(const QString& file) {
-    QFile f(file);
-    if (!f.open(QIODevice::ReadOnly)) return {};
-    return f.readAll();
-}
-
 void MainWindow::edit(Form::Kind kind) {
     detail_->commitNote();
     if (!detail_->program()) return;
@@ -376,13 +370,10 @@ void MainWindow::edit(Form::Kind kind) {
     Catalog now;
     QString error;
     if (!Catalog::read(catalog_.file, &now, &error) || (now != catalog_ && !open(catalog_.file, &error))) {
-        QMessageBox box(QMessageBox::Warning, kTitle, "The catalog file can't be edited now.", QMessageBox::Ok, this);
-        box.setInformativeText(error);
-        box.exec();
-        return;
+        return warn("The catalog file can't be edited now.", error);
     }
     if (!detail_->program() || detail_->program()->id != id) return;   // it is no longer in the file
-    edited_ = contents(catalog_.file).value_or(QByteArray());
+    edited_ = files::read(catalog_.file).value_or(QByteArray());
     detail_->begin(kind);
 }
 
@@ -403,20 +394,20 @@ void MainWindow::save() {
     if (!form || !form->complete()) return;
     const Form::Result r = form->result();
     // The catalog before the text file, as far as questions go
-    const auto now = contents(catalog_.file);
+    const auto now = files::read(catalog_.file);
     if (!r.changes.isEmpty() && now && !edits::untouched(edited_, *now, r.changes) && !replaceChanged("The entry in the catalog")) return;
     if (!r.file.isEmpty()) {
         const QString name = paths::name(r.file);
-        const auto there = contents(r.file);
+        const auto there = files::read(r.file);
         if (!r.fresh && there && *there != r.was && *there != r.data && !replaceChanged(name)) return;
         if (r.fresh && QFileInfo::exists(r.file)) return detail_->setRefused(name, "There is a file with this name already.");
-        if (!edits::write(r.file, r.data)) return detail_->setRefused(name, "The file can't be written.");
+        if (!files::write(r.file, r.data)) return detail_->setRefused(name, "The file can't be written.");
     }
     QStringList made;   // the next try makes them again
     if (r.fresh) made += r.file;
     const auto undo = [&made] { for (const QString& f : made) QFile::remove(f); };
     for (const auto& [file, data] : r.pictures) {
-        if (QDir().mkpath(QFileInfo(file).path()) && edits::write(file, data)) {
+        if (QDir().mkpath(QFileInfo(file).path()) && files::write(file, data)) {
             made += file;
             continue;
         }
@@ -441,7 +432,6 @@ void MainWindow::select(QString id) {
     selected_ = id;
     detail_->show(catalog_.find(id), filter_.machine);
     showSelected();
-    list_->viewport()->update();
     setWall(wall_);
 }
 
@@ -483,18 +473,9 @@ void MainWindow::launch() {
     detail_->commitNote();
     const Launch l = detail_->launch();
     if (!l.possible()) return;
-    QString file = l.file;
-    if (file.isEmpty()) {
-        const QDir folder(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/presets");
-        file = folder.filePath(l.name);
-        folder.mkpath(".");
-        for (const auto& [name, data] : l.files + QList<QPair<QString, QByteArray>>{{l.name, l.text}}) {
-            QSaveFile f(folder.filePath(name));
-            if (f.open(QIODevice::WriteOnly) && f.write(data) == data.size() && f.commit()) continue;
-            detail_->setProblem("The preset could not be written: " + f.errorString());
-            return;
-        }
-    }
+    QString file, error;
+    if (!preset::write(l, QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/presets", &file, &error))
+        return detail_->setProblem("The preset could not be written: " + error);
     if (!reading_) setReading(true);
     detail_->setProblem({});
     launches_[file] = detail_->change(marks::Change::Launch);
@@ -531,11 +512,8 @@ void MainWindow::setReading(bool on) {
 
 void MainWindow::changeEvent(QEvent* e) {
     QMainWindow::changeEvent(e);
-    // Light or dark: pictures and instructions carry their colours.
-    if (e->type() == QEvent::PaletteChange && detail_ && detail_->program()) {
-        pictures::forget();
-        QTimer::singleShot(0, detail_, &DetailPanel::refresh);
-    }
+    // Light or dark: the instructions carry their colours.
+    if (e->type() == QEvent::PaletteChange && detail_ && detail_->program()) QTimer::singleShot(0, detail_, &DetailPanel::refresh);
 }
 
 void MainWindow::closeEvent(QCloseEvent* e) {

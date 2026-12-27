@@ -27,6 +27,8 @@ struct Launch {
 namespace preset {
 
 Launch plan(const Catalog& catalog, const Program& program, const Variant& variant, const QString& machine);
+// Writes what is to be written into this folder, and says which preset to open. On failure false, with the reason.
+bool write(const Launch& launch, const QString& folder, QString* preset, QString* error);
 
 // What the header of a machine code file says.
 struct Header {

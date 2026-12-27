@@ -1,11 +1,12 @@
 #include "Widgets.hpp"
 
+#include <QComboBox>
 #include <QHelpEvent>
 #include <QKeyEvent>
 #include <QLayout>
 #include <QMenu>
 #include <QPainter>
-#include <QPainterPath>
+#include <QScrollArea>
 #include <QToolTip>
 
 #include "Theme.hpp"
@@ -45,10 +46,10 @@ PictureView::PictureView(const QString& file, const QString& caption, int highes
 
 PictureView::PictureView(const QImage& picture, const QString& caption, int highest, const QStringList& machines, QWidget* parent)
     : PictureView(QString(), caption, highest, machines, parent) {
-    picture_ = picture;
+    pasted_ = pictures::shown(picture);
 }
 
-pictures::Shown PictureView::look() const { return pictures::on(picture_.isNull() ? pictures::get(file_) : pictures::shown(picture_), machines_); }
+pictures::Shown PictureView::look() const { return pictures::on(file_.isEmpty() ? pasted_ : pictures::get(file_), machines_); }
 
 bool PictureView::there(const QString& file) { return !pictures::get(file).image.isNull(); }
 
@@ -612,6 +613,27 @@ QWidget* rule() {
     f->setObjectName("rule");
     f->setFixedHeight(1);
     return f;
+}
+
+QComboBox* choice(const QString& name, int letters) {
+    auto* b = new QComboBox;
+    b->setAccessibleName(name);
+    b->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    b->setMinimumContentsLength(letters);
+    return b;
+}
+
+QScrollArea* scrollArea(QLayout* rows) {
+    auto* area = new QScrollArea;
+    area->setObjectName("rows");
+    area->setWidgetResizable(true);
+    area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto* inside = new QWidget;
+    inside->setObjectName("inside");
+    inside->setAttribute(Qt::WA_StyledBackground);
+    inside->setLayout(rows);
+    area->setWidget(inside);
+    return area;
 }
 
 void clearLayout(QLayout* layout) {

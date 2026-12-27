@@ -4,7 +4,6 @@
 //                                             each is launched, or why not (tools/run_presets.py)
 #include <QCoreApplication>
 #include <QDir>
-#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -13,6 +12,7 @@
 #include "Catalog.hpp"
 #include "Marks.hpp"
 #include "Preset.hpp"
+#include "TextFile.hpp"
 
 static QJsonArray list(const QStringList& l) { return QJsonArray::fromStringList(l); }
 
@@ -37,12 +37,10 @@ static QJsonObject hardware(const Hardware& h) {
 }
 
 static QJsonObject step(const Step& s) {
-    static const char* const kinds[] = {"basic", "machine-code", "assembly", "store", "type", "note"};
-    QJsonObject o{{kinds[s.kind], s.text}};
+    QJsonObject o{{Step::kKeys[s.kind], s.text}};
     if (s.address) o["address"] = qint64(*s.address);
     if (s.start) o["start"] = qint64(*s.start);
-    for (const auto& [key, value] : std::initializer_list<QPair<const char*, QString>>{{"mode", s.mode}, {"as", s.as},
-             {"machine", s.machine}, {"mem", s.mem}, {"mem1", s.mem1}, {"mem2", s.mem2}})
+    for (const auto& [key, value] : QList<QPair<const char*, QString>>{{"mode", s.mode}, {"as", s.as}} + s.modules())
         if (!value.isEmpty()) o[key] = value;
     QJsonObject defines;
     for (const auto& [name, value] : s.defines) defines[name] = value;
@@ -81,11 +79,6 @@ static QJsonObject json(const Catalog& c) {
     return {{"catalog-name", c.name}, {"description", c.description}, {"categories", categories}, {"programs", programs}};
 }
 
-static bool write(const QString& path, const QByteArray& data) {
-    QFile f(path);
-    return f.open(QIODevice::WriteOnly) && f.write(data) == data.size();
-}
-
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     const QStringList a = app.arguments().mid(1);
@@ -110,16 +103,11 @@ int main(int argc, char** argv) {
         for (const Variant& v : p.variants)
             for (const QString& m : v.needs.machines) {
                 const Launch l = preset::plan(c, p, v, m);
-                QString file = l.file;
-                if (!l.text.isEmpty()) {
-                    file = folder.filePath(l.name);
-                    if (!write(file, l.text)) return 1;
-                    for (const auto& [name, data] : l.files)
-                        if (!write(folder.filePath(name), data)) return 1;
-                }
+                QString file;
+                if (!preset::write(l, folder.path(), &file, &error)) return 1;
                 launches.append(QJsonObject{{"program", p.id}, {"variant", v.id}, {"machine", m}, {"preset", file},
                     {"generated", !l.text.isEmpty()}, {"refusal", l.refusal}, {"tested", list(v.tested)},
                     {"other", v.needs.other}, {"known-problem", v.knownProblem}});
             }
-    return write(folder.filePath("launches.json"), QJsonDocument(launches).toJson()) ? 0 : 1;
+    return files::write(folder.filePath("launches.json"), QJsonDocument(launches).toJson()) ? 0 : 1;
 }

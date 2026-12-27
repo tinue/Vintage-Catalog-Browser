@@ -37,11 +37,11 @@ QFont heading(int px);   // upper case, letter-spaced
 QFont mono(int px, int weight = QFont::Normal);
 // Sets a property the style sheet asks for.
 void set(QWidget* widget, const char* property, const QVariant& value);
+// Gives it another style of the sheet: "small", "wrong".
+void setStyle(QWidget* widget, const char* name);
 
 // Loads the fonts, sets palette and style sheet, and follows the system's light or dark.
 void apply(QApplication& app);
-// "light", "dark", or anything else: as the system.
-void setAppearance(QApplication& app, const QString& appearance);
 // For the tests' pictures.
 void setDark(QApplication& app, bool dark);
 

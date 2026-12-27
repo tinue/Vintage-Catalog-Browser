@@ -1,14 +1,36 @@
 #include "TextFile.hpp"
 
 #include <QFile>
+#include <QSaveFile>
 #include <QStringDecoder>
+
+std::optional<QByteArray> files::read(const QString& file) {
+    QFile f(file);
+    if (!f.open(QIODevice::ReadOnly)) return {};
+    return f.readAll();
+}
+
+bool files::write(const QString& file, const QByteArray& data, QString* error) {
+    QSaveFile f(file);
+    f.setDirectWriteFallback(true);   // a folder where no other file can be made
+    if (f.open(QIODevice::WriteOnly) && f.write(data) == data.size() && f.commit()) return true;
+    if (error) *error = f.errorString();
+    return false;
+}
+
+QString decoded(const QByteArray& bytes, bool* utf8) {
+    QStringDecoder d(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
+    QString text = d.decode(bytes);
+    *utf8 = !d.hasError();
+    return text.replace("\r\n", "\n").replace('\r', '\n');
+}
 
 TextFile TextFile::read(const QString& file) {
     TextFile t;
-    QFile f(file);
-    if (!f.open(QIODevice::ReadOnly)) return t;
+    const auto data = files::read(file);
+    if (!data) return t;
     t.there = true;
-    t.bytes = f.readAll();
+    t.bytes = *data;
     QByteArray b = t.bytes;
     if (b.startsWith("\xef\xbb\xbf")) {
         t.mark_ = b.left(3);
@@ -21,10 +43,8 @@ TextFile TextFile::read(const QString& file) {
     const qsizetype both = b.count("\r\n"), lf = b.count('\n'), cr = b.count('\r');
     if (both && both * 2 >= lf) t.lineEnd_ = "\r\n";
     else if (cr && !lf) t.lineEnd_ = "\r";
-    QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
-    t.text = utf8.decode(b);
-    t.utf8 = !utf8.hasError() && !b.contains('\0');
-    t.text.replace("\r\n", "\n").replace('\r', '\n');
+    t.text = decoded(b, &t.utf8);
+    if (b.contains('\0')) t.utf8 = false;
     return t;
 }
 

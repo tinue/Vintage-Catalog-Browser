@@ -3,7 +3,6 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QScrollArea>
-#include <QSignalBlocker>
 #include <QVBoxLayout>
 
 #include "Text.hpp"
@@ -13,35 +12,26 @@ FilterPanel::FilterPanel(QWidget* parent) : Panel("Filter", parent) {
     setFixedWidth(226);
     auto* all = new QVBoxLayout(this);
     all->setContentsMargins(12, 14, 6, 12);
-    auto* scroll = new QScrollArea;
-    scroll->setObjectName("filter");
-    scroll->setWidgetResizable(true);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    auto* inside = new QWidget;
-    inside->setObjectName("inside");
-    inside->setAttribute(Qt::WA_StyledBackground);
-    auto* v = new QVBoxLayout(inside);
+    auto* v = new QVBoxLayout;
     v->setContentsMargins(0, 0, 6, 0);
     v->setSpacing(4);
-    const auto combo = [&](const QString& name) {
-        v->addWidget(fieldName(name));
-        auto* c = new QComboBox;
-        c->setAccessibleName(name);
-        c->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-        v->addWidget(c);
+    const auto combo = [&](const QString& name, QVBoxLayout* to) {
+        to->addWidget(fieldName(name));
+        QComboBox* c = choice(name);
+        to->addWidget(c);
         connect(c, &QComboBox::activated, this, &FilterPanel::edited);
         return c;
     };
-    machine_ = combo("Machine");
+    machine_ = combo("Machine", v);
     v->addSpacing(8);
     v->addWidget(fieldName("Category"));
     categories_ = new QVBoxLayout;
     categories_->setSpacing(0);
     v->addLayout(categories_);
     v->addSpacing(8);
-    kind_ = combo("Type of program");
+    kind_ = combo("Type of program", v);
     v->addSpacing(8);
-    language_ = combo("Language");
+    language_ = combo("Language", v);
     v->addSpacing(8);
     auto* pair = new QHBoxLayout;
     pair->setSpacing(8);
@@ -50,14 +40,9 @@ FilterPanel::FilterPanel(QWidget* parent) : Panel("Filter", parent) {
     const auto half = [&](const QString& name) {
         auto* column = new QVBoxLayout;
         column->setSpacing(4);
-        column->addWidget(fieldName(name));
-        auto* c = new QComboBox;
-        c->setAccessibleName(name);
-        c->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-        c->setAttribute(Qt::WA_LayoutUsesWidgetRect);
-        column->addWidget(c);
         pair->addLayout(column, 1);
-        connect(c, &QComboBox::activated, this, &FilterPanel::edited);
+        QComboBox* c = combo(name, column);
+        c->setAttribute(Qt::WA_LayoutUsesWidgetRect);
         return c;
     };
     rating_ = half("Rating");
@@ -69,21 +54,20 @@ FilterPanel::FilterPanel(QWidget* parent) : Panel("Filter", parent) {
     status_->addItem("Any", -1);
     for (const auto s : {Program::New, Program::Started, Program::Todo, Program::Done}) status_->addItem(mark::word(s), int(s));
     v->addWidget(fieldName("Only programs"));
-    const auto check = [&](const QString& text) {
+    const auto check = [&](const QString& text, bool Filter::*wanted) {
         auto* c = new QCheckBox(text);
         v->addWidget(c);
         connect(c, &QCheckBox::clicked, this, &FilterPanel::edited);
-        return c;
+        checks_.append({c, wanted});
     };
-    bare_ = check("that need no extras");
-    pictures_ = check("with pictures");
-    help_ = check("with instructions");
-    sound_ = check("without problems");
-    neverLaunched_ = check("never launched");
-    ownPreset_ = check("with their own preset");
+    check("that need no extras", &Filter::bare);
+    check("with pictures", &Filter::pictures);
+    check("with instructions", &Filter::help);
+    check("without problems", &Filter::sound);
+    check("never launched", &Filter::neverLaunched);
+    check("with their own preset", &Filter::ownPreset);
     v->addStretch();
-    scroll->setWidget(inside);
-    all->addWidget(scroll, 1);
+    all->addWidget(scrollArea(v), 1);
     clear_ = button("Clear filters");
     connect(clear_, &QPushButton::clicked, this, &FilterPanel::cleared);
     auto* below = new QHBoxLayout;
@@ -137,12 +121,7 @@ void FilterPanel::show(const Filter& f) {
         kind_->addItem(QString("%1 (%2)").arg(QString::fromUtf8(name)).arg(kinds.value(k)), k);
     kind_->setCurrentIndex(kind_->findData(f.kind));
     language_->setCurrentIndex(qMax(0, language_->findData(f.language)));
-    bare_->setChecked(f.bare);
-    pictures_->setChecked(f.pictures);
-    help_->setChecked(f.help);
-    sound_->setChecked(f.sound);
-    neverLaunched_->setChecked(f.neverLaunched);
-    ownPreset_->setChecked(f.ownPreset);
+    for (const auto& [box, wanted] : checks_) box->setChecked(f.*wanted);
     rating_->setCurrentIndex(rating_->findData(f.rating));
     status_->setCurrentIndex(status_->findData(f.status ? int(*f.status) : -1));
     clear_->setEnabled(f != Filter{});
@@ -155,12 +134,7 @@ void FilterPanel::edited() {
     f.language = language_->currentData().toString();
     for (const auto& [id, b] : buttons_)
         if (b->isChecked()) f.category = id;
-    f.bare = bare_->isChecked();
-    f.pictures = pictures_->isChecked();
-    f.help = help_->isChecked();
-    f.sound = sound_->isChecked();
-    f.neverLaunched = neverLaunched_->isChecked();
-    f.ownPreset = ownPreset_->isChecked();
+    for (const auto& [box, wanted] : checks_) f.*wanted = box->isChecked();
     f.rating = rating_->currentData().toInt();
     const int status = status_->currentData().toInt();
     f.status = status < 0 ? std::nullopt : std::optional(Program::Status(status));

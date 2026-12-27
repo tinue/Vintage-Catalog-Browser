@@ -1,6 +1,5 @@
 #include "Marks.hpp"
 
-#include <QFile>
 #include <climits>
 
 #include "Edits.hpp"
@@ -23,8 +22,8 @@ bool marks::apply(Catalog& catalog, const Change& c) {
     return false;
 }
 
-// What is to be written, for the catalog as it is now.
-static edits::Change written(const Catalog& now, const marks::Change& c) {
+// What is to be written, for a catalog in which the change is made.
+static edits::Change written(const Catalog& then, const marks::Change& c) {
     using marks::Change;
     edits::Change e{c.program, c.what == Change::Rating ? QString() : c.variant, {}, {}};
     switch (c.what) {
@@ -34,7 +33,7 @@ static edits::Change written(const Catalog& now, const marks::Change& c) {
             break;
         case Change::Launch:
             e.key = {"launched"};
-            for (const Variant& v : now.find(c.program)->variants)
+            for (const Variant& v : then.find(c.program)->variants)
                 if (v.id == c.variant) e.value = edits::number(v.launched);
             break;
         case Change::State:
@@ -49,30 +48,18 @@ static edits::Change written(const Catalog& now, const marks::Change& c) {
     return e;
 }
 
-bool marks::edit(const QByteArray& text, const QString& file, const Change& c, QByteArray* out, Catalog* result, QString* error) {
-    Catalog expected;
-    if (!Catalog::parse(text, file, &expected, error)) {
-        *error = "The catalog file has an error, " + *error + '.';
-        return false;
-    }
-    if (!apply(expected, c)) {
-        *error = "The catalog file no longer has this program.";
-        return false;
-    }
-    return edits::edit(text, file, {written(expected, c)}, out, result, error);
+static edits::Changes changes(const marks::Change& c) {
+    return [&c](const Catalog& now) -> std::optional<QList<edits::Change>> {
+        Catalog then = now;
+        if (!marks::apply(then, c)) return {};
+        return QList{written(then, c)};
+    };
 }
 
-bool marks::save(const QString& file, const Change& change, Catalog* result, QString* error) {
-    QFile now(file);
-    if (!now.open(QIODevice::ReadOnly)) {
-        *error = "The catalog file can't be read.";
-        return false;
-    }
-    const QByteArray before = now.readAll();
-    now.close();
-    QByteArray after;
-    if (!edit(before, file, change, &after, result, error)) return false;
-    if (after == before || edits::write(file, after)) return true;
-    *error = "The catalog file can't be written.";
-    return false;
+bool marks::edit(const QByteArray& text, const QString& file, const Change& c, QByteArray* out, Catalog* result, QString* error) {
+    return edits::edit(text, file, changes(c), out, result, error);
+}
+
+bool marks::save(const QString& file, const Change& c, Catalog* result, QString* error) {
+    return edits::save(file, changes(c), result, error);
 }

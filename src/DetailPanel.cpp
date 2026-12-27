@@ -1,12 +1,10 @@
 #include "DetailPanel.hpp"
 
 #include <QComboBox>
-#include <QFile>
 #include <QFileInfo>
 #include <QGridLayout>
 #include <QLineEdit>
 #include <QMessageBox>
-#include <QTimer>
 #include <utility>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -28,6 +26,14 @@
 
 static constexpr int kTextWidth = 560;
 
+// In the order of DetailPanel::Tab.
+static constexpr struct {
+    const char* title;
+    std::optional<Form::Kind> form;   // that edits it
+    bool reader;                      // the reader has it too
+} kTabKinds[DetailPanel::kTabs] = {{"About", Form::About, false}, {"Instructions", Form::Instructions, true}, {"Source", Form::Source, true},
+    {"Preset", Form::Preset, false}, {"Manual", Form::Manual, true}, {"Setup", Form::Setup, false}, {"Raw YAML", {}, false}};
+
 namespace {
 
 class Instructions : public QTextBrowser {
@@ -40,20 +46,11 @@ protected:
     }
 };
 
-// Rows that scroll, on the ground of the panel.
 QScrollArea* rowsArea(QVBoxLayout*& rows) {
-    auto* area = new QScrollArea;
-    area->setObjectName("about");
-    area->setWidgetResizable(true);
-    area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    auto* inside = new QWidget;
-    inside->setObjectName("inside");
-    inside->setAttribute(Qt::WA_StyledBackground);
-    rows = new QVBoxLayout(inside);
+    rows = new QVBoxLayout;
     rows->setContentsMargins(0, 12, 10, 12);
     rows->setSpacing(12);
-    area->setWidget(inside);
-    return area;
+    return scrollArea(rows);
 }
 
 // Names and what they are, below each other.
@@ -85,6 +82,13 @@ QString inWords(const Hardware& h) {
     QStringList s = h.phrases() + QStringList{h.other};
     s.removeAll(QString());
     return s.join("; ");
+}
+
+void addHardware(Facts* facts, const Variant& v) {
+    const QString needs = inWords(v.needs);
+    facts->add("Machine", v.needs.machines.join(", "));
+    facts->add("Needs", needs.isEmpty() ? "Nothing else" : needs);
+    facts->add("Can also use", inWords(v.optional));
 }
 
 QString testedInWords(const Variant& v) {
@@ -131,9 +135,8 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
 
     auto* tabs = new QHBoxLayout;
     tabs->setSpacing(0);
-    const char* const titles[] = {"About", "Instructions", "Source", "Preset", "Manual", "Setup", "Raw YAML"};
     for (int i = 0; i < kTabs; ++i) {
-        tabs_[i] = button(titles[i], "tab");
+        tabs_[i] = button(kTabKinds[i].title, "tab");
         tabs_[i]->setAutoExclusive(true);
         tabs->addWidget(tabs_[i]);
         connect(tabs_[i], &QPushButton::clicked, this, [this, i] {
@@ -240,10 +243,7 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
         f->setContentsMargins(0, 0, 0, 0);
         f->setSpacing(3);
         f->addWidget(fieldName(title));
-        box = new QComboBox;
-        box->setAccessibleName(title);
-        box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-        box->setMinimumContentsLength(6);
+        box = choice(title, 6);
         box->setMinimumWidth(84);   // the smallest reader has two of them
         f->addWidget(box);
         return w;
@@ -279,8 +279,7 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     connect(go_, &QPushButton::clicked, this, &DetailPanel::launched);
     connect(again, &QPushButton::clicked, this, [this] { emit refused_ ? saveWanted() : retried(); });
     connect(edit_, &QPushButton::clicked, this, [this] {
-        static constexpr Form::Kind kinds[] = {Form::About, Form::Instructions, Form::Source, Form::Preset, Form::Manual, Form::Setup};
-        emit editWanted(kinds[tab_]);
+        if (const auto kind = kTabKinds[tab_].form) emit editWanted(*kind);
     });
     connect(cancel_, &QPushButton::clicked, this, &DetailPanel::end);
     connect(save_, &QPushButton::clicked, this, &DetailPanel::saveWanted);
@@ -320,7 +319,9 @@ void DetailPanel::resizeEvent(QResizeEvent* e) {
     }
 }
 
-QString DetailPanel::machine() const { return runOn_->currentText(); }
+static bool anyText(const QList<SourceFile>& files) {
+    return std::any_of(files.begin(), files.end(), [](const SourceFile& f) { return f.text; });
+}
 
 void DetailPanel::show(const Program* p, const QString& machine) {
     if (p && p == program_ && machine == filterMachine_) {   // only the list around it has changed
@@ -333,7 +334,6 @@ void DetailPanel::show(const Program* p, const QString& machine) {
     if (!p) return;
     const QList<int> offered = p->variantsFor(machine);
     const bool other = p->id != id_;
-    id_ = p->id;
     int same = -1;
     for (int i : offered)
         if (!other && p->variants[i].id == editionId_) same = i;
@@ -342,8 +342,7 @@ void DetailPanel::show(const Program* p, const QString& machine) {
     for (int i : offered) edition_->addItem(p->variants[i].name, i);
     editionBox_->setVisible(offered.size() > 1);
     // A look through the listings goes on; everything else starts with About.
-    const QList<SourceFile> files = sources();
-    if (other && (tab_ != Source || std::none_of(files.begin(), files.end(), [](const SourceFile& f) { return f.text; }))) tab_ = About;
+    if (other && (tab_ != Source || !anyText(sources()))) tab_ = About;
     showVariant();
 }
 
@@ -353,16 +352,19 @@ QList<SourceFile> DetailPanel::sources() const {
     for (int i = 0; i < load.size(); ++i) {
         const Step& s = load[i];
         if (s.kind != Step::Basic && s.kind != Step::Assembly && s.kind != Step::MachineCode) continue;
-        QFile f(catalog_->path(s.text));
-        const bool text = s.kind == Step::Assembly ||
-                          (s.kind == Step::Basic && (!f.open(QIODevice::ReadOnly) || Listing::is(f.readAll())));   // a missing one says so
-        all.append({i, s.kind, f.fileName(), text, {}});
+        const QString file = catalog_->path(s.text);
+        bool text = s.kind == Step::Assembly;
+        if (s.kind == Step::Basic) {
+            const auto data = files::read(file);
+            text = !data || Listing::is(*data);   // a missing one says so
+        }
+        all.append({i, s.kind, file, text, {}});
     }
     if (const QStringList typed = variant().typedProgram(); !typed.isEmpty()) all.append({0, Step::Type, {}, true, typed});
     return all;
 }
 
-QString DetailPanel::instructionsFile() const { return variant().instructions.isEmpty() ? program_->instructions : variant().instructions; }
+QString DetailPanel::instructionsFile() const { return program_->instructionsOf(variant()).value(0); }
 
 void DetailPanel::showVariant() {
     const Program& p = *program_;
@@ -380,7 +382,6 @@ void DetailPanel::showVariant() {
     runOn_->setEnabled(v.needs.machines.size() > 1);
 
     const QList<SourceFile> files = sources();
-    const bool text = std::any_of(files.begin(), files.end(), [](const SourceFile& f) { return f.text; });
     const QList<Document> papers = p.papers(v);
     // In the catalog something can be added to an empty one.
     const auto tab = [&](Tab t, bool on, const QString& why) {
@@ -389,7 +390,7 @@ void DetailPanel::showVariant() {
         theme::set(tabs_[t], "weak", !on && !reader_);
     };
     tab(Instructions, !p.instructionsOf(v).isEmpty() || (reader_ && papers.isEmpty()), "The catalog has no instructions for this program");
-    tab(Source, text, "There is no text to read");
+    tab(Source, anyText(files), "There is no text to read");
     tab(Preset, !v.presets.isEmpty(), "This program has no preset of its own");
     tab(Manual, !papers.isEmpty(), "This program has no manual");
     tabs_[Manual]->setText(papers.size() > 1 ? QString("Manual (%1)").arg(papers.size()) : "Manual");
@@ -398,8 +399,8 @@ void DetailPanel::showVariant() {
     fillInstructions();
     fillSetup();
     const auto shown = source_->current(), shownPreset = preset_->current();
-    const bool samePlace = shownSource_ == p.id + '/' + v.id, again = shown && samePlace;
-    shownSource_ = p.id + '/' + v.id;
+    const bool samePlace = id_ == p.id && editionId_ == v.id, again = shown && samePlace;
+    id_ = p.id;
     editionId_ = v.id;
     source_->show(files, !reader_, again ? shown->step : -1);
     QList<SourceFile> presets;
@@ -407,7 +408,8 @@ void DetailPanel::showVariant() {
     preset_->show(presets, false, samePlace && shownPreset ? shownPreset->step : 0);
     preset_->setVisible(!presets.isEmpty());
     noPreset_->setVisible(presets.isEmpty());
-    manual_->show(*catalog_, papers);
+    manualStale_ = true;
+    if (tab_ == Manual) fillManual();
     manual_->setVisible(!papers.isEmpty() || reader_);
     noManual_->setVisible(papers.isEmpty() && !reader_);
 
@@ -456,10 +458,11 @@ void DetailPanel::setUnsaved(const QString& what, const QString& why) {
 }
 
 void DetailPanel::setTab(Tab t) {
-    if (reader_ && (t == About || t == Preset || t == Setup || t == Raw)) t = Instructions;
-    if (!tabs_[t]->isEnabled()) t = t == Instructions && tabs_[Manual]->isEnabled() ? Manual : reader_ && tabs_[Instructions]->isEnabled() ? Instructions : reader_ ? Manual : About;
+    if (reader_ && !kTabKinds[t].reader) t = Instructions;
+    if (!tabs_[t]->isEnabled()) t = tabs_[Instructions]->isEnabled() ? Instructions : Manual;   // only in the reader
     tab_ = t;
     tabs_[t]->setChecked(true);
+    if (t == Manual) fillManual();   // before it is seen
     pages_->setCurrentIndex(t);
     if (t == Raw) fillRaw();
     showButtons();
@@ -490,7 +493,7 @@ void DetailPanel::begin(Form::Kind kind) {
     pages_->addWidget(form_);
     pages_->setCurrentWidget(form_);
     foot_->hide();
-    connect(form_, &Form::changed, this, &DetailPanel::showLaunch);
+    if (kind == Form::Setup || kind == Form::SourceLink) connect(form_, &Form::changed, this, &DetailPanel::showLaunch);   // the others change no step
     connect(form_, &Form::saveNow, this, &DetailPanel::saveWanted);
     showButtons();
     form_->takeFocus();
@@ -548,7 +551,7 @@ void DetailPanel::setReader(bool on) {
     reader_ = on;
     back_->setVisible(on);
     stars_->setBrief(on);
-    for (const Tab t : {About, Preset, Setup, Raw}) tabs_[t]->setVisible(!on);
+    for (int i = 0; i < kTabs; ++i) tabs_[i]->setVisible(!on || kTabKinds[i].reader);
     tab_ = on ? Instructions : About;
     if (program_) showVariant();
 }
@@ -570,14 +573,17 @@ void DetailPanel::setProblem(const QString& text) {
 
 void DetailPanel::refresh() {
     if (form_) stale_ = true;   // what was typed stays
-    else if (program_) showVariant();
+    else if (program_) {
+        rawId_.clear();
+        showVariant();
+    }
 }
 
 void DetailPanel::showLaunch() {
     if (!program_) return;
     Variant v = variant();
     if (form_) form_->draft(&v);
-    const QString machine = v.runsOn(this->machine()) || v.needs.machines.isEmpty() ? this->machine() : v.needs.machines.first();
+    const QString chosen = runOn_->currentText(), machine = v.runsOn(chosen) || v.needs.machines.isEmpty() ? chosen : v.needs.machines.first();
     launch_ = preset::plan(*catalog_, *program_, v, machine);
     const QString arrow = QString::fromUtf8(" \u2192 ");
     line_->setTextFormat(Qt::PlainText);
@@ -629,7 +635,7 @@ void DetailPanel::fillAbout() {
     clearLayout(aboutRows_);
     const Program& p = *program_;
     const Variant& v = variant();
-    QList<QWidget*> papers;
+    QList<QWidget*> pictures;
     for (const Picture& x : p.pictures(v)) {
         const QString file = catalog_->path(x.file);
         auto* w = new QWidget;
@@ -639,12 +645,11 @@ void DetailPanel::fillAbout() {
         const bool there = PictureView::there(file);
         if (there) rows->addWidget(new PictureView(file, x.caption, 380, v.needs.machines));
         rows->addWidget(label("small", theme::body(12), there ? x.caption : QString("The picture %1 is missing.").arg(paths::name(file))));
-        if (v.outputs.isEmpty() && p.outputs.isEmpty()) aboutRows_->addWidget(w);
-        else papers += w;
+        pictures += w;
     }
     // Pictures of prints follow the text; those of the display come first.
     const qsizetype first = (v.screenshots + p.screenshots).size();
-    for (qsizetype i = 0; i < papers.size() && i < first; ++i) aboutRows_->addWidget(papers[i]);
+    for (qsizetype i = 0; i < first; ++i) aboutRows_->addWidget(pictures[i]);
     for (const QString& t : {p.abstract, p.details, v.details})
         for (const QString& one : t.split("\n\n", Qt::SkipEmptyParts)) aboutRows_->addWidget(paragraphs(one));
     const QList<int> offered = p.variantsFor(filterMachine_);
@@ -670,36 +675,32 @@ void DetailPanel::fillAbout() {
         }
         aboutRows_->addWidget(box);
     }
-    for (qsizetype i = first; i < papers.size(); ++i) aboutRows_->addWidget(papers[i]);
+    for (qsizetype i = first; i < pictures.size(); ++i) aboutRows_->addWidget(pictures[i]);
 
     aboutRows_->addWidget(rule());
     auto* facts = new Facts;
-    const auto fact = [facts](const QString& key, const QString& value, Qt::TextFormat format = Qt::PlainText) { facts->add(key, value, format); };
     QStringList files;
     for (const Step& s : v.load)
         if (s.isFile()) {
             const QFileInfo f(catalog_->path(s.text));
             files += paths::name(s.text) + ", " + (f.isFile() ? text::size(f.size()) : "missing");
         }
-    fact("Machine", v.needs.machines.join(", "));
-    const QString needs = inWords(v.needs);
-    fact("Needs", needs.isEmpty() ? "Nothing else" : needs);
-    fact("Can also use", inWords(v.optional));
+    addHardware(facts, v);
     QStringList types;
     if (v.basic()) types += v.typedProgram().isEmpty() ? "BASIC" : "BASIC, typed by Launch";
     if (v.code()) types += "Machine code";
-    fact("Type", !v.hasProgram() ? "Preset only" : types.join(", "));
-    fact("Category", catalog_->heading(p.category));
-    fact("Author", v.authors.join(", "));
-    fact("Language", text::languages(v.language, ", "));
-    fact(files.size() > 1 ? "Files" : "File", files.join("; "));
+    facts->add("Type", !v.hasProgram() ? "Preset only" : types.join(", "));
+    facts->add("Category", catalog_->heading(p.category));
+    facts->add("Author", v.authors.join(", "));
+    facts->add("Language", text::languages(v.language, ", "));
+    facts->add(files.size() > 1 ? "Files" : "File", files.join("; "));
     if (const QUrl u(v.source); u.scheme() == "http" || u.scheme() == "https") {
         QString host = u.host();
         if (host.startsWith("www.")) host.remove(0, 4);
-        fact("From", QString("<a href=\"%1\">%2</a>").arg(u.toString(QUrl::FullyEncoded).toHtmlEscaped(), host.toHtmlEscaped()), Qt::RichText);
-    } else fact("From", v.source);
-    fact("Rights", v.rights);
-    fact("Tested", testedInWords(v));
+        facts->add("From", QString("<a href=\"%1\">%2</a>").arg(u.toString(QUrl::FullyEncoded).toHtmlEscaped(), host.toHtmlEscaped()), Qt::RichText);
+    } else facts->add("From", v.source);
+    facts->add("Rights", v.rights);
+    facts->add("Tested", testedInWords(v));
     aboutRows_->addWidget(facts);
     aboutRows_->addStretch();
 }
@@ -708,10 +709,7 @@ void DetailPanel::fillSetup() {
     clearLayout(setupRows_);
     const Variant& v = variant();
     auto* facts = new Facts;
-    const QString needs = inWords(v.needs);
-    facts->add("Machine", v.needs.machines.join(", "));
-    facts->add("Needs", needs.isEmpty() ? "Nothing else" : needs);
-    facts->add("Can also use", inWords(v.optional));
+    addHardware(facts, v);
     facts->add("Presets", v.presets.join(", "));
     facts->add("Tested", testedInWords(v));
     setupRows_->addWidget(facts);
@@ -750,11 +748,18 @@ void DetailPanel::fillSetup() {
     setupRows_->addStretch();
 }
 
+void DetailPanel::fillManual() {
+    if (program_ && std::exchange(manualStale_, false)) manual_->show(*catalog_, program_->papers(variant()));
+}
+
 void DetailPanel::fillRaw() {
     if (!program_) return;
-    QFile f(catalog_->file);
+    const QByteArray data = files::read(catalog_->file).value_or(QByteArray());
+    if (rawId_ == program_->id && rawOf_ == data) return;
+    rawId_ = program_->id;
+    rawOf_ = data;
     int first = 1;
-    const QByteArray text = f.open(QIODevice::ReadOnly) ? edits::entryText(f.readAll(), program_->id, &first) : QByteArray();
+    const QByteArray text = edits::entryText(data, program_->id, &first);
     const Listing l = text.isEmpty() ? Listing() : Listing::yaml(text, first);
     raw_->show(paths::name(catalog_->file), l.lines.isEmpty() ? "This program is no longer in the file" : text::count(l.lines.size(), "line", "lines"), l);
 }

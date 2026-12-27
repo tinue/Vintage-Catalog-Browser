@@ -26,7 +26,7 @@ public:
     explicit DetailPanel(QWidget* parent = nullptr);
     // All the names of the tabs can be read, however small the window is.
     static constexpr int kTightTabs = 590;
-    void setCatalog(const Catalog* c) { catalog_ = c; program_ = nullptr; }
+    void setCatalog(const Catalog* c) { catalog_ = c; program_ = nullptr; rawId_.clear(); }
     // `machine`: the one of the filter, or empty.
     void show(const Program* p, const QString& machine);
     void setReader(bool on);
@@ -51,7 +51,6 @@ public:
 
     const Program* program() const { return program_; }
     const Variant& variant() const { return program_->variants[variant_]; }
-    QString machine() const;
     Tab tab() const { return tab_; }
     void setTab(Tab t);
     const Launch& launch() const { return launch_; }
@@ -77,6 +76,7 @@ private:
     void fillAbout();
     void fillInstructions();
     void fillSetup();
+    void fillManual();
     void fillRaw();   // from the file as it is now
     void showButtons();
     QString instructionsFile() const;       // as the catalog names it: the edition's, else the program's
@@ -100,7 +100,9 @@ private:
     QWidget *helpBar_, *noHelp_, *foot_;
     QWidget* noManual_;
     QLabel* helpFile_;
-    QString shownSource_;                   // the program and edition whose files are in the Source tab
+    bool manualStale_ = false;              // it is read once its tab is shown
+    QByteArray rawOf_;                      // the file that Raw shows a part of,
+    QString rawId_;                         // and of which program; empty: to be filled again
     Form* form_ = nullptr;
     QString id_, editionId_;               // what was shown last, also over a new reading of the catalog
     bool refused_ = false;                  // the alert is about the form

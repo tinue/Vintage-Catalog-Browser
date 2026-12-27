@@ -1,10 +1,11 @@
 #include "Preset.hpp"
 
-#include <QFile>
+#include <QDir>
 #include <QFileInfo>
 #include <cmath>
 
 #include "Paths.hpp"
+#include "TextFile.hpp"
 
 namespace preset {
 
@@ -30,6 +31,7 @@ struct Model {
     int cards;           // slots for RAM cards
     bool needsCard;
     bool diskDrive;      // CE-140F
+    int smallestCard = 2, largestCard = 32;   // KB
 };
 
 const Model models[] = {
@@ -44,8 +46,8 @@ const Model models[] = {
     {"PC-1402", "pc1402", "PC-1401", Family::Sc61860, 10, nullptr, "cal", "basic", 0, false, false},
     {"PC-1421", "pc1421", "PC-1421", Family::Sc61860, 4, nullptr, "cal", "basic", 0, false, false},
     {"PC-1261", "pc1261", "PC-1261", Family::Sc61860, 10, nullptr, "run", nullptr, 0, false, false},
-    {"PC-1350", "pc1350", "PC-1350", Family::Sc61860, 4, nullptr, "run", "mode", 1, false, false},
-    {"PC-1350J", "pc1350j", "PC-1350", Family::Sc61860, 4, nullptr, "run", "mode", 1, false, false},
+    {"PC-1350", "pc1350", "PC-1350", Family::Sc61860, 4, nullptr, "run", "mode", 1, false, false, 8, 16},
+    {"PC-1350J", "pc1350j", "PC-1350", Family::Sc61860, 4, nullptr, "run", "mode", 1, false, false, 8, 16},
     {"PC-1360", "pc1360", "PC-1360", Family::Sc61860, 0, "y", "run", "mode", 2, true, true},
     {"PC-1460", "pc1460", "PC-1460", Family::Sc61860, 0, "y", "cal", "basic", 1, true, true},
     {"PC-1475", "pc1475", "PC-1475", Family::Sc61860, 0, "y", "run", "basic", 2, true, true},
@@ -144,14 +146,12 @@ private:
     }
     void cards() {
         if (!h_.slot1.isEmpty() || !h_.slot2.isEmpty()) choose(h_.slot1 + h_.slot2, {});
-        const int sizes[] = {2, 4, 8, 16, 32};
         const int wanted[] = {qMax(h_.slot1Ram, int(std::ceil(h_.ram - m_.ram))), h_.slot2Ram};
         for (int i = 0; i < 2; ++i) {
             int card = i == 0 && m_.needsCard ? 32 : 0;   // the machine doesn't start without one
             if (wanted[i] > card) {
-                for (int s : sizes)
-                    if (s >= wanted[i] && !(m_.ram == 4 && (s < 8 || s > 16)) && (card = s)) break;   // the PC-1350 takes 8 and 16 KB
-                if (card < wanted[i] || i >= m_.cards) none(wanted[i]);
+                for (card = m_.smallestCard; card < wanted[i]; card *= 2) {}
+                if (card > m_.largestCard || i >= m_.cards) none(wanted[i]);
             }
             if (card) slot_[i] = QString("RAM card %1 KB").arg(card);
         }
@@ -241,8 +241,7 @@ private:
     void program(const Step& s, const QByteArray& path, std::optional<quint32> address = {}) {
         text_ += "\nprogram:\n  file: " + path + '\n';
         if (address) text_ += "  address: 0x" + QByteArray::number(*address, 16).toUpper() + '\n';
-        for (const auto& [key, value] : std::initializer_list<QPair<const char*, QString>>{
-                 {"machine", s.machine}, {"mem", s.mem}, {"mem1", s.mem1}, {"mem2", s.mem2}})
+        for (const auto& [key, value] : s.modules())
             if (!value.isEmpty()) text_ += QByteArray("  ") + key + ": " + value.toUtf8() + '\n';
         if (!s.defines.isEmpty()) {
             QByteArrayList all;
@@ -253,8 +252,7 @@ private:
     }
     void code(const Step& s) {
         const QByteArray path = file(s);
-        QFile f(catalog_.path(s.text));
-        const QByteArray data = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+        const QByteArray data = files::read(catalog_.path(s.text)).value_or(QByteArray());
         const Header h = header(data);
         const bool near = *s.address <= 0xffff;
         if (!h.there && !near) throw Refused{"A preset can't load code without a header into another bank."};
@@ -344,6 +342,17 @@ Launch plan(const Catalog& c, const Program& p, const Variant& v, const QString&
         l.refusal = r.why;
     }
     return l;
+}
+
+bool write(const Launch& l, const QString& folder, QString* preset, QString* error) {
+    *preset = l.file;
+    if (l.text.isEmpty()) return true;
+    const QDir to(folder);
+    to.mkpath(".");
+    *preset = to.filePath(l.name);
+    for (const auto& [name, data] : l.files)
+        if (!files::write(to.filePath(name), data, error)) return false;
+    return files::write(*preset, l.text, error);
 }
 
 }  // namespace preset

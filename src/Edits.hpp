@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QStringList>
+#include <functional>
 #include <optional>
 
 #include "../vendor/Yaml.hpp"
@@ -34,12 +35,16 @@ QString line(const QString& typed);
 // Whether this very line can be written: a path, or what is typed on the pocket computer.
 bool writable(const QString& s);
 
+// The changes, for the catalog as it is now. Nothing: it no longer has what they are for.
+using Changes = std::function<std::optional<QList<Change>>(const Catalog& now)>;
+
+bool edit(const QByteArray& text, const QString& file, const Changes& changes, QByteArray* out, Catalog* result, QString* error);
 bool edit(const QByteArray& text, const QString& file, const QList<Change>& changes, QByteArray* out, Catalog* result, QString* error);
 // The same with the file as it is now on disk.
+bool save(const QString& file, const Changes& changes, Catalog* result, QString* error);
 bool save(const QString& file, const QList<Change>& changes, Catalog* result, QString* error);
 // Whether the keys that `changes` replaces are the same in both texts of the catalog.
 bool untouched(const QByteArray& before, const QByteArray& now, const QList<Change>& changes);
-bool write(const QString& file, const QByteArray& data);
 // The lines of a program as they stand in the text of the catalog, and the number of the first one. Empty: it is not there.
 QByteArray entryText(const QByteArray& text, const QString& program, int* firstLine);
 
@@ -48,6 +53,8 @@ QByteArray entryText(const QByteArray& text, const QString& program, int* firstL
 // Markdown with each paragraph in one line, and broken into lines again. Lists, tables and code stay.
 QString joined(const QString& markdown);
 QString wrapped(const QString& markdown, int width);
+// Markdown as a value, in lines as long as those of the catalog.
+Value prose(const QString& markdown, bool ofVariant);
 
 // All that a catalog can name (catalog.schema.json).
 extern const QStringList kMachines;

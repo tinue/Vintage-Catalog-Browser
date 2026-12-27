@@ -4,6 +4,16 @@
 
 #include <QByteArray>
 #include <QString>
+#include <optional>
+
+namespace files {
+std::optional<QByteArray> read(const QString& file);   // nothing: it can't be read
+// The whole file or nothing of it. On failure false, with the system's reason.
+bool write(const QString& file, const QByteArray& data, QString* error = nullptr);
+}  // namespace files
+
+// UTF-8 with any line ends, as text with '\n'.
+QString decoded(const QByteArray& bytes, bool* utf8);
 
 struct TextFile {
     QByteArray bytes;       // as they were read

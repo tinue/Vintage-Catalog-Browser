@@ -50,7 +50,6 @@ Colours dark() {
     return c;
 }
 
-bool isDark = false;
 Colours current = light();
 
 QString sheet() {
@@ -89,12 +88,11 @@ QPushButton[look="tab"]:focus { background: %well; }
 QPushButton[look="tab"]:disabled { color: %off; background: transparent; border-color: transparent; }
 QListView#programs { background: %field; border: 1px solid %hair; outline: 0; }
 QListView#wall { background: transparent; border: 0; outline: 0; }
-QTextBrowser#text, QScrollArea#about, QScrollArea#filter, QWidget#inside { background: transparent; border: 0; }
+QTextBrowser#text, QScrollArea#rows, QWidget#inside { background: transparent; border: 0; }
 QPlainTextEdit#listing { background: %field; border: 0; color: %fg; }
 QLabel#lcd { background: %lcd; color: %lcdInk; border: 4px solid %lcdFrame; border-radius: 6px; padding: 3px 7px;
     selection-background-color: %lcdInk; selection-color: %lcd; }
 QLabel#warning, QFrame#alert { background: %warnBg; color: %warnInk; border: 1px solid %warnEdge; border-radius: 4px; padding: 5px 9px; }
-QLabel#pill { background: %well; color: %fg; border: 1px solid %hair; border-radius: 4px; padding: 7px 9px; }
 QFrame#document { background: %field; border: 1px solid %hair; border-radius: 4px; }
 QFrame#alert QLabel { color: %warnInk; }
 QFrame#rule { background: %hair; border: 0; }
@@ -112,7 +110,7 @@ QStatusBar::item { border: 0; }
 QStatusBar QLabel { padding: 0 8px; color: %fg2; }
 )";
     const std::pair<const char*, QColor> names[] = {
-        // Longer names first: %band2 before %band.
+        // Longer names first: %bandInk before %band.
         {"%accentDeep", c.accentDeep}, {"%accentHi", c.accentHi}, {"%accentLo", c.accentLo}, {"%accent", c.accent},
         {"%off", c.off}, {"%bad", c.bad},
         {"%bandInk", c.bandInk}, {"%bandLine", c.bandLine}, {"%band", c.band}, {"%button1", c.button1}, {"%button2", c.button2},
@@ -124,7 +122,7 @@ QStatusBar QLabel { padding: 0 8px; color: %fg2; }
     return s;
 }
 
-void refresh(QApplication& app) {
+void follow(QApplication& app, bool isDark) {
     current = isDark ? dark() : light();
     // The text beside the native fields; every other role stays the platform's.
     QPalette p;
@@ -172,16 +170,20 @@ QFont mono(int px, int weight) {
     return f;
 }
 
-void set(QWidget* w, const char* property, const QVariant& value) {
-    if (w->property(property) == value) return;
-    w->setProperty(property, value);
+static void repolish(QWidget* w) {
     w->style()->unpolish(w);
     w->style()->polish(w);
 }
 
-static void follow(QApplication& app, bool dark) {
-    isDark = dark;
-    refresh(app);
+void set(QWidget* w, const char* property, const QVariant& value) {
+    if (w->property(property) == value) return;
+    w->setProperty(property, value);
+    repolish(w);
+}
+
+void setStyle(QWidget* w, const char* name) {
+    w->setObjectName(name);
+    repolish(w);
 }
 
 void setDark(QApplication& app, bool dark) {
@@ -191,30 +193,14 @@ void setDark(QApplication& app, bool dark) {
     follow(app, dark);
 }
 
-void setAppearance(QApplication& app, const QString& appearance) {
-    const bool own = appearance == "light" || appearance == "dark";
-#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
-    QStyleHints* hints = app.styleHints();
-    hints->setColorScheme(!own ? Qt::ColorScheme::Unknown : appearance == "dark" ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
-    follow(app, own ? appearance == "dark" : hints->colorScheme() == Qt::ColorScheme::Dark);
-#else
-    // The native controls stay as the system has them.
-    if (own) follow(app, appearance == "dark");
-#endif
-}
-
 void apply(QApplication& app) {
     QDirIterator fonts(":/fonts");
     while (fonts.hasNext()) QFontDatabase::addApplicationFont(fonts.next());
     app.setFont(body(13));
-#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     QStyleHints* hints = app.styleHints();
     follow(app, hints->colorScheme() == Qt::ColorScheme::Dark);
     QObject::connect(hints, &QStyleHints::colorSchemeChanged, &app,
                      [&app](Qt::ColorScheme s) { follow(app, s == Qt::ColorScheme::Dark); });
-#else
-    follow(app, app.palette().color(QPalette::Window).lightness() < 128);
-#endif
 }
 
 }  // namespace theme

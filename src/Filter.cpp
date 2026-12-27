@@ -5,23 +5,13 @@
 #include <QRegularExpression>
 #include <algorithm>
 
-#include "Paths.hpp"
-
 // Each word has to be somewhere in the name, or start a word of the rest.
 static bool found(const Program& p, const QString& search) {
-    static const QRegularExpression between("[\\s,;:.()\"/-]+"), blanks("[\\s.-]+");
+    static const QRegularExpression blanks("[\\s.-]+");
     const QStringList words = search.toLower().split(blanks, Qt::SkipEmptyParts);
     if (words.isEmpty()) return true;
-    QStringList rest{p.tagline, p.abstract};
-    for (const Variant& v : p.variants) {
-        rest += v.name;
-        rest += v.authors;
-        for (const Step& s : v.load)
-            if (s.isFile()) rest += paths::name(s.text);
-    }
     const QString name = p.name.toLower();
-    const QString text = ' ' + rest.join(' ').toLower().replace(between, " ");
-    return std::all_of(words.begin(), words.end(), [&](const QString& w) { return name.contains(w) || text.contains(' ' + w); });
+    return std::all_of(words.begin(), words.end(), [&](const QString& w) { return name.contains(w) || p.searched.contains(' ' + w); });
 }
 
 bool Filter::isOf(const Program& p, Kind kind) {
@@ -38,7 +28,7 @@ bool Filter::isOf(const Program& p, Kind kind) {
 
 bool Filter::passes(const Program& p, Skip skip) const {
     const auto any = [&](auto&& test) { return std::any_of(p.variants.begin(), p.variants.end(), test); };
-    if (skip != Category && !category.isEmpty() && (category == kFavorites ? p.rating < 5 : p.category != category)) return false;
+    if (skip != Category && !category.isEmpty() && (category == kFavorites ? !p.favorite() : p.category != category)) return false;
     if (skip != Machine && !machine.isEmpty() && !any([&](const Variant& v) { return v.runsOn(machine); })) return false;
     if (skip != Type && !isOf(p, kind)) return false;
     if (!language.isEmpty() && !any([&](const Variant& v) { return v.language.contains(language); })) return false;
@@ -69,7 +59,7 @@ QHash<QString, int> Filter::perCategory(const Catalog& c) const {
     for (const Program& p : c.programs)
         if (passes(p, Category)) {
             ++n[p.category], ++n[QString()];
-            if (p.rating == 5) ++n[kFavorites];
+            if (p.favorite()) ++n[kFavorites];
         }
     return n;
 }

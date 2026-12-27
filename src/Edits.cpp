@@ -1,9 +1,10 @@
 #include "Edits.hpp"
 
-#include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
-#include <QSaveFile>
+
+#include "Marks.hpp"
+#include "TextFile.hpp"
 
 using calcu::formats::YamlNode;
 using Type = YamlNode::Type;
@@ -81,7 +82,7 @@ const QList<QByteArray>& order(const QStringList& key) {
     static const QList<QByteArray> entry{"id", "name", "tagline", "abstract", "details", "screenshots", "outputs", "instructions", "documents",
         "category", "authors", "language", "source", "rights", "requires", "optional", "presets", "rating", "tested", "known-problem", "launched",
         "work", "load", "variants"};
-    static const QList<QByteArray> work{"launch", "program", "documentation", "pictures", "note"};
+    static const QList<QByteArray> work = QList<QByteArray>(std::begin(marks::kParts), std::end(marks::kParts)) << "note";
     static const QList<QByteArray> hardware{"machines", "ram", "slot-1-ram", "slot-2-ram", "slot-1", "slot-2", "printer", "interface", "disk-drive", "other"};
     return key.size() == 1 ? entry : key[0] == "work" ? work : hardware;
 }
@@ -102,6 +103,14 @@ void assign(YamlNode& map, const QStringList& key, const YamlNode& value) {
     }
 }
 
+// The mapping `old`, or a new one, with one of its keys set or taken away. Null if nothing is left.
+YamlNode merged(const YamlNode* old, const QStringList& key, const YamlNode& value) {
+    YamlNode whole = old && old->isMap() ? *old : YamlNode();
+    whole.type = Type::Map;
+    assign(whole, key, value);
+    return whole.map.empty() ? YamlNode() : whole;
+}
+
 // ── Lines ─────────────────────────────────────────────────────────────────
 
 struct Drawn {
@@ -109,19 +118,21 @@ struct Drawn {
     QList<QByteArray> below;
 };
 
+int indent(const QByteArray& line) {
+    int at = 0;
+    while (at < line.size() && line[at] == ' ') ++at;
+    return at;
+}
+
+QByteArray keyed(const QByteArray& key, const QByteArray& behind) { return key + ':' + (behind.isEmpty() ? "" : " ") + behind; }
+
 Drawn draw(const YamlNode& v, const QByteArray& key, int column);
 
 // One item of a list, its dash in this column.
 QList<QByteArray> item(const YamlNode& v, int dash) {
-    const QByteArray space(dash, ' ');
-    if (!v.isMap()) return {space + "- " + scalar(v)};
-    QList<QByteArray> l;
-    for (const auto& [name, value] : v.map) {
-        const QByteArray key = QByteArray::fromStdString(name);
-        const Drawn d = draw(value, key, dash + 2);
-        l += space + (l.isEmpty() ? "- " : "  ") + key + ':' + (d.behind.isEmpty() ? "" : " ") + d.behind;
-        l += d.below;
-    }
+    if (!v.isMap()) return {QByteArray(dash, ' ') + "- " + scalar(v)};
+    QList<QByteArray> l = draw(v, {}, dash).below;
+    if (!l.isEmpty()) l[0][dash] = '-';
     return l;
 }
 
@@ -152,7 +163,7 @@ Drawn draw(const YamlNode& v, const QByteArray& key, int column) {
             for (const auto& [name, value] : v.map) {
                 const QByteArray k = QByteArray::fromStdString(name);
                 const Drawn in = draw(value, k, column + 2);
-                d.below += space + k + ':' + (in.behind.isEmpty() ? "" : " ") + in.behind;
+                d.below += space + keyed(k, in.behind);
                 d.below += in.below;
             }
             break;
@@ -200,12 +211,7 @@ private:
         return l.mid(at).startsWith(key + ':') ? at : -1;
     }
     bool startsItem(int line) const { return lines_[line - 1].trimmed().startsWith('-'); }
-    int indent(int line) const {
-        const QByteArray& l = lines_[line - 1];
-        int at = 0;
-        while (at < l.size() && l[at] == ' ') ++at;
-        return at;
-    }
+    int indent(int line) const { return ::indent(lines_[line - 1]); }
     // Where a line goes that is to stand before this one: before its comments too.
     int above(int line) const {
         while (line > 1 && lines_[line - 2].trimmed().startsWith('#')) --line;
@@ -243,7 +249,7 @@ private:
     }
     void insert(int line, int column, const QByteArray& key, const YamlNode& value) {
         const Drawn d = draw(value, key, column);
-        const QByteArray first = QByteArray(column, ' ') + key + ':' + (d.behind.isEmpty() ? "" : " ") + d.behind;
+        const QByteArray first = QByteArray(column, ' ') + keyed(key, d.behind);
         insertLines(line, ended(QList<QByteArray>{first} + d.below));
     }
 
@@ -262,7 +268,7 @@ private:
         QByteArray& l = lines_[at - 1];
         QByteArray read = QByteArray::fromStdString(calcu::formats::yaml_detail::stripComment(l.toStdString()));
         while (!read.isEmpty() && (read.endsWith(' ') || read.endsWith('\r'))) read.chop(1);
-        l = l.left(own + key.size() + 1) + (behind.isEmpty() ? "" : " ") + behind + l.mid(read.size());
+        l = l.left(own) + keyed(key, behind) + l.mid(read.size());
         lines_.remove(at, end - at);
         insertLines(at + 1, below);
     }
@@ -295,9 +301,8 @@ bool parse(const QByteArray& text, YamlNode* root) {
     return calcu::formats::parseYaml(text.toStdString(), root, &why);
 }
 
-QByteArray applied(const QByteArray& text, const edits::Change& c) {
-    YamlNode root;
-    parse(text, &root);
+// `root`: the text, parsed.
+QByteArray applied(const QByteArray& text, const YamlNode& root, const edits::Change& c) {
     const YamlNode* map = owner(root, c);
     if (!map) throw Cannot{"The program was not found in the catalog file."};
     const YamlNode* old = map->find(c.key[0].toStdString());
@@ -306,20 +311,16 @@ QByteArray applied(const QByteArray& text, const edits::Change& c) {
     Text t(text);
     if (c.key.size() == 2) {
         if (inLines && !(c.value.isNull() && old->map.size() == 1 && old->find(c.key[1].toStdString()))) t.put(*old, c.key, c.value);
-        else {
-            YamlNode whole = old && old->isMap() ? *old : YamlNode();
-            whole.type = Type::Map;
-            assign(whole, c.key, c.value);
-            if (whole.map.empty()) whole = {};
-            t.put(*map, {c.key[0]}, whole);
-        }
+        else t.put(*map, {c.key[0]}, merged(old, c.key, c.value));
         return t.joined();
     }
     if (old ? same(*old, c.value) : c.value.isNull()) return text;
     if (inLines && c.value.isMap()) {   // key by key: the others keep their lines
         QByteArray now = text;
         const auto change = [&](const std::string& key, const YamlNode& value) {
-            now = applied(now, {c.program, c.variant, {c.key[0], QString::fromStdString(key)}, value});
+            YamlNode then;
+            parse(now, &then);
+            now = applied(now, then, {c.program, c.variant, {c.key[0], QString::fromStdString(key)}, value});
         };
         for (const auto& [key, value] : c.value.map)
             if (const YamlNode* n = old->find(key); !n || !same(*n, value)) change(key, value);
@@ -336,12 +337,7 @@ void assign(YamlNode& root, const edits::Change& c) {
     YamlNode* map = const_cast<YamlNode*>(owner(root, c));
     if (!map) return;
     if (c.key.size() == 1) return assign(*map, c.key, c.value);
-    const YamlNode* old = map->find(c.key[0].toStdString());
-    YamlNode whole = old ? *old : YamlNode();
-    whole.type = Type::Map;
-    assign(whole, c.key, c.value);
-    if (whole.map.empty()) whole = {};
-    assign(*map, {c.key[0]}, whole);
+    assign(*map, {c.key[0]}, merged(map->find(c.key[0].toStdString()), c.key, c.value));
 }
 
 YamlNode scalarNode(const QString& s, bool text) {
@@ -418,18 +414,15 @@ Value hardware(const Hardware& h) {
 }
 
 Value steps(const QList<Step>& l) {
-    static const char* const kinds[] = {"basic", "machine-code", "assembly", "store", "type", "note"};
     Value all;
     for (const Step& s : l) {
         Value v;
-        add(v, kinds[s.kind], s.kind == Step::Note ? text(s.text) : verbatim(s.text));
+        add(v, Step::kKeys[s.kind], s.kind == Step::Note ? text(s.text) : verbatim(s.text));
         if (s.address) add(v, "address", scalarNode(hex(s.address), false));
         if (s.start) add(v, "start", scalarNode(hex(s.start), false));
         add(v, "mode", verbatim(s.mode));
         add(v, "as", verbatim(s.as));
-        for (const auto& [key, value] : std::initializer_list<QPair<const char*, QString>>{
-                 {"machine", s.machine}, {"mem", s.mem}, {"mem1", s.mem1}, {"mem2", s.mem2}})
-            add(v, key, verbatim(value));
+        for (const auto& [key, value] : s.modules()) add(v, key, verbatim(value));
         Value defines;
         for (const auto& [name, value] : s.defines) add(defines, name.toUtf8(), number(value));
         add(v, "defines", defines);
@@ -465,31 +458,40 @@ Value pictures(const QList<Picture>& l) {
     return all;
 }
 
-bool edit(const QByteArray& before, const QString& file, const QList<Change>& changes, QByteArray* out, Catalog* result, QString* error) {
-    if (!Catalog::parse(before, file, result, error)) {
+bool edit(const QByteArray& before, const QString& file, const Changes& changes, QByteArray* out, Catalog* result, QString* error) {
+    YamlNode expected, now;
+    if (!Catalog::parse(before, file, result, error, &expected)) {
         *error = "The catalog file has an error, " + *error + '.';
         return false;
     }
-    YamlNode expected, now;
-    parse(before, &expected);
     *out = before;
     try {
-        for (const Change& c : changes) {
-            if (!owner(expected, c)) throw Cannot{"The catalog file no longer has this program."};
-            *out = applied(*out, c);
+        static const Cannot gone{"The catalog file no longer has this program."};
+        const auto all = changes(*result);
+        if (!all) throw gone;
+        for (qsizetype i = 0; i < all->size(); ++i) {
+            const Change& c = all->at(i);
+            if (!owner(expected, c)) throw gone;
+            if (i) parse(*out, &now);   // the lines have moved
+            *out = applied(*out, i ? now : expected, c);
             assign(expected, c);
         }
     } catch (const Cannot& e) {
         *error = e.why;
         return false;
     }
-    if (!parse(*out, &now) || !same(expected, now)) {
+    const bool good = Catalog::parse(*out, file, result, error, &now);
+    if (!same(expected, now)) {
         *error = "The catalog file is laid out in a way this program can't change.";
         return false;
     }
-    if (Catalog::parse(*out, file, result, error)) return true;
+    if (good) return true;
     *error = "With these changes the catalog would have an error, " + *error + '.';
     return false;
+}
+
+bool edit(const QByteArray& before, const QString& file, const QList<Change>& changes, QByteArray* out, Catalog* result, QString* error) {
+    return edit(before, file, [&](const Catalog&) { return std::optional(changes); }, out, result, error);
 }
 
 QByteArray entryText(const QByteArray& text, const QString& program, int* firstLine) {
@@ -497,12 +499,8 @@ QByteArray entryText(const QByteArray& text, const QString& program, int* firstL
     const YamlNode* n = parse(text, &root) ? entry(root.find("programs"), program) : nullptr;
     if (!n || !n->line) return {};
     const QList<QByteArray> lines = text.split('\n');
-    const auto indent = [](const QByteArray& l) {
-        qsizetype at = 0;
-        while (at < l.size() && l[at] == ' ') ++at;
-        return at;
-    };
-    const qsizetype first = n->line - 1, own = indent(lines[first]);
+    const qsizetype first = n->line - 1;
+    const int own = indent(lines[first]);
     qsizetype end = first + 1;   // behind the last line that belongs to it
     for (qsizetype i = first + 1; i < lines.size(); ++i) {
         if (lines[i].trimmed().isEmpty()) continue;
@@ -513,25 +511,21 @@ QByteArray entryText(const QByteArray& text, const QString& program, int* firstL
     return lines.mid(first, end - first).join('\n') + '\n';
 }
 
-bool write(const QString& file, const QByteArray& data) {
-    QSaveFile f(file);
-    f.setDirectWriteFallback(true);   // a folder where no other file can be made
-    return f.open(QIODevice::WriteOnly) && f.write(data) == data.size() && f.commit();
-}
-
-bool save(const QString& file, const QList<Change>& changes, Catalog* result, QString* error) {
-    QFile now(file);
-    if (!now.open(QIODevice::ReadOnly)) {
+bool save(const QString& file, const Changes& changes, Catalog* result, QString* error) {
+    const auto before = files::read(file);
+    if (!before) {
         *error = "The catalog file can't be read.";
         return false;
     }
-    const QByteArray before = now.readAll();
-    now.close();
     QByteArray after;
-    if (!edit(before, file, changes, &after, result, error)) return false;
-    if (after == before || write(file, after)) return true;
+    if (!edit(*before, file, changes, &after, result, error)) return false;
+    if (after == *before || files::write(file, after)) return true;
     *error = "The catalog file can't be written.";
     return false;
+}
+
+bool save(const QString& file, const QList<Change>& changes, Catalog* result, QString* error) {
+    return save(file, [&](const Catalog&) { return std::optional(changes); }, result, error);
 }
 
 bool untouched(const QByteArray& before, const QByteArray& now, const QList<Change>& changes) {
@@ -603,6 +597,11 @@ QString wrapped(const QString& markdown, int width) {
         b = lines.join('\n');
     }
     return all.join("\n\n");
+}
+
+Value prose(const QString& markdown, bool ofVariant) {
+    static constexpr int kWidth = 120;
+    return verbatim(wrapped(markdown, kWidth - (ofVariant ? 10 : 6)));   // without its indent
 }
 
 const QStringList kMachines{"PC-1500", "PC-1500A", "PC-1500D", "PC-1501", "PC-1600", "PC-1245", "PC-1250", "PC-1250A", "PC-1251",

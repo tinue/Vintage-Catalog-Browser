@@ -44,7 +44,6 @@ public:
     };
     static Form* create(Kind kind, const Place& place);
 
-    Kind kind() const { return kind_; }
     bool dirty() const { return state() != before_; }
     // Whether it can be saved. If not, it shows from now on what is missing.
     bool complete();
@@ -58,7 +57,7 @@ signals:
     void saveNow();   // by a button of the form
 
 protected:
-    Form(Kind kind, const Place& place);
+    explicit Form(const Place& place) : place_(place) {}
     virtual QStringList state() const = 0;   // all that was entered
     virtual bool check() = 0;                // shows what is wrong; false if anything is
     void started() { before_ = state(); }
@@ -71,12 +70,13 @@ protected:
     // The variant's ID if the key is the variant's own, else empty: the program's.
     QString owner(const char* key) const { return edition().own.contains(QLatin1String(key)) ? edition().id : QString(); }
     edits::Change change(const QString& variant, const char* key, const edits::Value& value) const { return {program().id, variant, {key}, value}; }
+    // The path of the program that is loaded, without its suffix: what a new file is named after.
+    QString besideProgram() const;
     // What is wrong with the path of a file; one that was there before may be missing.
     QString wrongFile(const QString& typed, const QString& before) const;
     // The Mac's own dialog. The path as the catalog names it, or empty.
     QString choose(const QString& now, const QString& what);
 
-    const Kind kind_;
     const Place place_;
 
 private:

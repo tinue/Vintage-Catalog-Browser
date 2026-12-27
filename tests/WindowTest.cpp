@@ -62,11 +62,12 @@ class WindowTest : public QObject {
         return false;
     }
 
-    QByteArray onDisk() const {
-        QFile f(fx->file());
-        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
-    }
+    QByteArray onDisk() const { return fx->read("test.catalog.yaml"); }
     void choose(Work::Part p, Work::State s) const { w->findChild<PartsRow*>()->part(p)->menu()->actions()[s]->trigger(); }
+    void chooseEdition(const QString& name) const {
+        for (auto* c : w->findChildren<EditionCard*>())
+            if (c->text() == name) c->click();
+    }
     QLineEdit* note() const {
         for (auto* e : w->findChildren<QLineEdit*>())
             if (e->accessibleName() == "Note") return e;
@@ -230,8 +231,7 @@ private slots:
     }
     void editsAnEdition() {
         w->select("disk");
-        for (auto* c : w->findChildren<EditionCard*>())
-            if (c->text() == "Big") c->click();
+        chooseEdition("Big");
         button("Edit")->click();
         QVERIFY(says("Only Big"));
         field("Tagline of the edition")->setText("For large disks");
@@ -498,7 +498,6 @@ private slots:
         w->select("disk");
         button("Manual")->click();
         button("Edit")->click();
-        w->findChild<QComboBox*>();
         for (auto* b : w->findChildren<QComboBox*>())
             if (b->isVisible() && b->accessibleName() == "For") {
                 b->setCurrentIndex(1);
@@ -807,8 +806,7 @@ private slots:
     void keepsTheNoteOfAnEdition() {
         w->select("disk");
         QTest::keyClicks(note(), "For small");
-        for (auto* c : w->findChildren<EditionCard*>())
-            if (c->text() == "Big") c->click();
+        chooseEdition("Big");
         QCOMPARE(w->catalog().find("disk")->variants[0].work.note, "For small");
         QVERIFY(w->catalog().find("disk")->variants[1].work.note.isEmpty());
         QVERIFY(note()->text().isEmpty());
