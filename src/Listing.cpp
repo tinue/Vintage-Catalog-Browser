@@ -95,6 +95,10 @@ Listing Listing::yaml(const QString& text, int firstLine) {
     });
 }
 
+Listing Listing::plain(const QString& text) {
+    return counted(text, 1, [](const QString&) { return -1; });
+}
+
 Listing Listing::basic(const QString& text) {
     Listing l;
     static const QRegularExpression numbered("^\\s*(\\d+)\\s?(.*)$");

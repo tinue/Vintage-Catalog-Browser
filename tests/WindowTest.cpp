@@ -585,6 +585,50 @@ private slots:
         button("Launch")->click();
         QVERIFY(!button("Preset"));   // the reader has none
     }
+    void showsTheFilesThatAPresetNeeds() {
+        fx->write("a.pc1600", "family: PC-1600\nslot-1: { file: card.module.yaml }\n");
+        fx->write("card.module.yaml", "format: memory-module   # a card\n\nformat-version: 1\n");
+        fx->write("card.img", QByteArray("a\0b", 3));
+        w->select("snake");
+        button("Setup")->click();
+        button("Edit")->click();
+        const auto add = [&](const char* what, const char* name, int i, const char* file) {
+            button(what)->click();
+            QTest::qWait(10);
+            named<QLineEdit>(name, i)->setText(file);
+        };
+        add("Add a file", "Other file", 0, "none.yaml");
+        QVERIFY(check("the emulator")->isChecked());   // Launch does not use the list
+        button("Save")->click();
+        QVERIFY(says("There is no such file."));
+        field("Other file")->setText("card.module.yaml");
+        add("Add a file", "Other file", 1, "card.img");
+        add("Add a preset", "Preset", 0, "a.pc1600");
+        button("Save")->click();
+        QVERIFY2(onDisk().contains("    presets:\n      - a.pc1600\n    files:\n      - card.module.yaml\n      - card.img\n"), onDisk());
+        QTRY_VERIFY(says("card.module.yaml, card.img"));
+        button("Preset")->click();
+        QVERIFY(button("Edit")->isEnabled());
+        auto* files = named<QComboBox>("Source to show");
+        const auto show = [&](int i) {
+            files->setCurrentIndex(i);
+            emit files->activated(i);
+        };
+        QCOMPARE(files->count(), 3);
+        show(1);
+        auto* listing = w->detail()->preset()->listing();
+        QCOMPARE(listing->toPlainText(), "format: memory-module   # a card\n\nformat-version: 1");
+        QVERIFY(listing->isReadOnly());
+        QVERIFY(!button("Edit")->isEnabled());
+        show(2);
+        QTRY_VERIFY(says("Not a text file"));
+        QVERIFY(!button("Edit")->isEnabled());
+        // A missing one says so
+        QFile::remove(fx->at("card.module.yaml"));
+        show(1);
+        QVERIFY(says("The file is missing"));
+        QVERIFY(!button("Edit")->isEnabled());
+    }
     void theSmallestWindowShowsTheTabs() {
         w->select("disk");
         w->resize(w->minimumSize());

@@ -1,5 +1,7 @@
 #include "SourceFile.hpp"
 
+#include <QFileInfo>
+
 #include "Listing.hpp"
 #include "TextFile.hpp"
 
@@ -19,8 +21,23 @@ QList<SourceFile> SourceFile::programs(const Catalog& c, const Variant& v) {
     return all;
 }
 
+// The format of a needed file, by its name and what is in it.
+static SourceFile::Format formatOf(const QString& file) {
+    const QByteArray data = files::read(file).value_or(QByteArray());   // a missing one says so
+    if (data.contains('\0')) return SourceFile::Binary;
+    const QString suffix = QFileInfo(file).suffix().toLower();
+    if (suffix == "yaml" || suffix == "yml" || suffix.startsWith("pc")) return SourceFile::Yaml;
+    if (suffix == "asm") return SourceFile::Assembly;
+    if (suffix == "bas" && Listing::is(data)) return SourceFile::Basic;
+    return SourceFile::Plain;
+}
+
 QList<SourceFile> SourceFile::presets(const Catalog& c, const Variant& v) {
     QList<SourceFile> all;
     for (int i = 0; i < v.presets.size(); ++i) all.append({Yaml, i, c.path(v.presets[i]), {}});
+    for (const QString& named : v.files) {
+        const QString file = c.path(named);
+        all.append({formatOf(file), int(all.size()), file, {}, true});
+    }
     return all;
 }

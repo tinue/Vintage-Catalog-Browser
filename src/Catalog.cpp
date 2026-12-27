@@ -278,6 +278,7 @@ Work work(const YamlNode& node) {
 void loadable(Keys& k, Variant& v) {
     v.load = steps(k);
     v.presets = k.list("presets");
+    v.files = k.list("files");
     v.tested = k.list("tested");
     v.knownProblem = k.text("known-problem");
     v.launched = int(qMin<qint64>(k.number("launched").value_or(0), INT_MAX));

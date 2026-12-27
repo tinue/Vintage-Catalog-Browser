@@ -41,9 +41,9 @@ go elsewhere with changes, the window asks first.
 | About | Screenshots, name, tagline, description, category, authors and so on. For a program with editions, the form shows what belongs to all of them and what only to this one |
 | Instructions | The text of the Markdown file. Without one, **Write instructions** makes a new file, **Link a file…** names one that is there |
 | Source | The text of the listing (`.bas`) or assembly source (`.asm`). Machine code and tokenized BASIC have no text to edit |
-| Preset | The text of the preset file. Setup names the files, adds and removes them. Launch uses a preset in place of the steps, so the two can differ |
+| Preset | The text of the preset file. Setup names the files, adds and removes them. Launch uses a preset in place of the steps, so the two can differ. The other files that a preset needs, such as a module definition, are here too, only to read |
 | Manual | The list of manuals: files or web addresses |
-| Setup | Machines, the steps of Launch, hardware, presets and whether the program was started with these steps |
+| Setup | Machines, the steps of Launch, hardware, presets, the other files they need and whether the program was started with these steps |
 
 - **Paste screenshot**, on About, or Cmd+V anywhere in that form, adds the picture that is on the clipboard: in Calc-U-1600,
   choose **Edit > Copy Screen**, then paste here and type a caption. Save writes its dots as a PNG file beside the program's other
@@ -56,6 +56,7 @@ go elsewhere with changes, the window asks first.
 - **Change link…**, on Instructions and Source, names another file. Files are never moved or deleted.
 - When you change the steps, the machines, the needs or the list of presets in Setup, *Started with these steps* is cleared. Tick it again after
   a test. Another file for Launch clears it too.
+- The browser does not look into a preset for the files it needs: name them in Setup, under *Other files it needs*.
 - Only UTF-8 files can be edited. Their line ends stay as they are.
 
 Marks and Edit change only the lines concerned in the catalog file: comments, order and everything else stay. If somebody

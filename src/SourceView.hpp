@@ -1,4 +1,4 @@
-// The files that a program is loaded from: listings and assembly sources, with their line numbers in a column of their own.
+// The files that a program is loaded from, its presets and what else it needs, with their line numbers in a column of their own.
 #pragma once
 
 #include <QPlainTextEdit>

@@ -151,7 +151,7 @@ Drawn draw(const YamlNode& v, const QByteArray& key, int column) {
             break;
         }
         case Type::Sequence:
-            if (key != "presets" && std::all_of(v.seq.begin(), v.seq.end(), [](const YamlNode& n) { return n.isScalar(); })) {
+            if (key != "presets" && key != "files" && std::all_of(v.seq.begin(), v.seq.end(), [](const YamlNode& n) { return n.isScalar(); })) {
                 QByteArrayList l;
                 for (const YamlNode& n : v.seq) l += scalar(n, true);
                 d.behind = '[' + l.join(", ") + ']';

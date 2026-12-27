@@ -187,6 +187,15 @@ void ListingEdit::paintNumbers(QPaintEvent* e) {
     }
 }
 
+static Listing listingOf(SourceFile::Format format, const QString& text) {
+    switch (format) {
+        case SourceFile::Yaml: return Listing::yaml(text);
+        case SourceFile::Assembly: return Listing::assembly(text);
+        case SourceFile::Plain: return Listing::plain(text);
+        default: return Listing::basic(text);
+    }
+}
+
 SourceView::SourceView(const Empty& empty, QWidget* parent) : QWidget(parent), empty_(empty) {
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 10, 0, 10);
@@ -291,7 +300,10 @@ void SourceView::open() {
     }
     const QString name = paths::name(now->file);
     name_->setText(name);
-    if (!text) {
+    if (now->format == SourceFile::Binary) {
+        readOnly_ = "This file has no text";
+        explain(name, {"Not a text file, " + text::size(QFileInfo(now->file).size()) + "."}, {}, false);
+    } else if (!text) {
         const QFileInfo f(now->file);
         const bool basic = now->format == SourceFile::Tokenized;
         QStringList s{QString(basic ? "Tokenized BASIC" : "Machine code") + (f.isFile() ? ", " + text::size(f.size()) : ". The file is missing") +
@@ -303,11 +315,11 @@ void SourceView::open() {
         explain(name, s, "Change link…", links_);
     } else if (const TextFile f = TextFile::read(now->file); !f.there) {
         about_ = "The file is missing";
-        readOnly_ = QString("The file is missing. ") + (now->format == SourceFile::Yaml ? "Setup" : "Change link…") + " names another one";
+        readOnly_ = QString("The file is missing. ") + (now->format == SourceFile::Yaml || now->needed ? "Setup" : "Change link…") + " names another one";
     } else {
-        const Listing l = now->format == SourceFile::Yaml ? Listing::yaml(f.text) : now->format == SourceFile::Assembly ? Listing::assembly(f.text) : Listing::basic(f.text);
+        const Listing l = listingOf(now->format, f.text);
         about_ = text::size(f.bytes.size()) + ", " + text::count(l.lines.size(), "line", "lines") + (f.utf8 ? "" : ", not UTF-8");
-        readOnly_ = f.utf8 ? "" : "Only a UTF-8 file can be edited here";
+        readOnly_ = now->needed ? "Only to read. The presets can be edited here" : f.utf8 ? "" : "Only a UTF-8 file can be edited here";
         edit_->show(l);
     }
     info();

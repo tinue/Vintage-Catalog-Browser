@@ -1,6 +1,6 @@
 # Program catalog format
 
-> **Draft 6, 2026-12-27.** Open points: §9.
+> **Draft 7, 2026-12-27.** Open points: §9.
 
 A program catalog describes a collection of programs for Sharp pocket computers, so that software can browse it and
 load a program from it. It consists of:
@@ -63,6 +63,7 @@ it (§6.1). The name of a program stays as its author wrote it.
 | `optional` | no | What it can use besides (§4) |
 | `load` | yes | How to load and start it (§5) |
 | `presets` | no | List of Calc-U presets that are known to work, at most one for each machine family. With the emulator as the target, software may load the one for its machine in place of `load` |
+| `files` | no | List of other files that it needs, for example the module definition that a preset names (§5.1) |
 | `tested` | no | `emulator`, `hardware` or both: it was started there with these `load` steps, on at least one of its machines |
 | `known-problem` | no | One line |
 | `rating` | no | The owner's rating, a whole number from `1` to `5` (§3.3) |
@@ -89,7 +90,7 @@ plotter.
 | `tagline` | Optional: what is special about this variant. Shown beside the program's `tagline` |
 | `details`, `screenshots`, `outputs`, `instructions`, `documents` | Add to the program's |
 | `authors`, `language`, `source`, `rights`, `requires`, `optional` | Replace the program's as a whole |
-| `presets`, `tested`, `known-problem`, `launched`, `work` | The variant's own; with `variants`, the program has none |
+| `presets`, `files`, `tested`, `known-problem`, `launched`, `work` | The variant's own; with `variants`, the program has none |
 
 `rating` belongs to the program; a variant has none.
 
@@ -254,6 +255,21 @@ load:
     address: 0xC0C5
     start: 0xC0C5
 ```
+
+### 5.1 Other files: `files`
+
+A preset can name more files, such as the definition of a memory card, and does not work without them. `files` lists them,
+so that whoever reads the catalog sees them and a check notices when one is missing. Any type of file is allowed.
+
+```yaml
+presets:
+  - memory-cards/pc1500-maxed-out.pc1500
+files:
+  - memory-cards/pc1500-maxed-out.module.yaml
+```
+
+The list is for the reader. Launching does not use it: the preset finds its files itself, by paths relative to its own
+folder. Software does not read the preset to complete or check the list. It shows these files as text, only to read.
 
 ## 6. Instructions
 

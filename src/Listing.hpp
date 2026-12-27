@@ -24,5 +24,7 @@ struct Listing {
     static Listing assembly(const QString& text);
     // YAML: a preset of Calc-U, or a part of the catalog that starts in this line.
     static Listing yaml(const QString& text, int firstLine = 1);
+    // Any other text.
+    static Listing plain(const QString& text);
     static QList<Part> parts(const QString& text);
 };

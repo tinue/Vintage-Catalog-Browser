@@ -15,6 +15,94 @@ static constexpr int kNarrow = 480;   // below it a step takes two rows
 
 namespace {
 
+// Paths of files, one in each row, with buttons to choose, add and remove them.
+class FileList : public QWidget {
+public:
+    struct Words {
+        QString title, hint, name, add, remove, types;
+    };
+    using Choose = std::function<QString(const QString& now, const QString& types)>;
+    FileList(const Words& words, const QStringList& files, Choose choose, std::function<void()> edited)
+        : words_(words), files_(files), choose_(std::move(choose)), edited_(std::move(edited)) {
+        auto* all = column(this, 5);
+        all->addWidget(fieldName(words.title));
+        hint_ = forms::hint(words.hint);
+        all->addWidget(hint_);
+        rows_ = column(nullptr, 5);
+        all->addLayout(rows_);
+        wrong_ = wrongLabel();
+        all->addWidget(wrong_);
+        auto* add = button(words.add);
+        all->addWidget(add, 0, Qt::AlignLeft);
+        connect(add, &QPushButton::clicked, this, [this] {
+            files_ += QString();
+            rebuild();
+            lines_.last()->setFocus();
+            edited_();
+        });
+        rebuild();
+    }
+    // With the rows that are still empty.
+    const QStringList& typed() const { return files_; }
+    QStringList named() const {
+        QStringList s;
+        for (const QString& f : files_)
+            if (!f.trimmed().isEmpty()) s += f.trimmed();
+        return s;
+    }
+    // Shows what is wrong. True if nothing is.
+    bool check(const std::function<QString(const QString&)>& wrong) {
+        QString why;
+        for (qsizetype i = 0; i < files_.size(); ++i) {
+            const QString s = files_[i].trimmed(), one = s.isEmpty() ? QString() : wrong(s);
+            setWrong(lines_[i], !one.isEmpty());
+            if (why.isEmpty()) why = one;
+        }
+        return tell(wrong_, why);
+    }
+
+private:
+    void rebuild() {
+        clearLayout(rows_);
+        lines_.clear();
+        hint_->setVisible(!files_.isEmpty());
+        for (qsizetype i = 0; i < files_.size(); ++i) {
+            auto* box = new QWidget;
+            auto* h = new QHBoxLayout(box);
+            h->setContentsMargins(0, 0, 0, 0);
+            h->setSpacing(6);
+            auto* e = lineEdit(words_.name, files_[i], true);
+            auto* pick = small("…", "Choose a file");
+            auto* remove = small("×", words_.remove);
+            h->addWidget(e, 1);
+            h->addWidget(pick);
+            h->addWidget(remove);
+            lines_ += e;
+            rows_->addWidget(box);
+            connect(e, &QLineEdit::textChanged, this, [this, i](const QString& s) {
+                files_[i] = s;
+                edited_();
+            });
+            connect(pick, &QPushButton::clicked, this, [this, e] {
+                if (const QString s = choose_(e->text(), words_.types); !s.isEmpty()) e->setText(s);
+            });
+            connect(remove, &QPushButton::clicked, this, [this, i] {
+                files_.remove(i);
+                rebuild();
+                edited_();
+            });
+        }
+    }
+
+    const Words words_;
+    QStringList files_;
+    Choose choose_;
+    std::function<void()> edited_;
+    QLabel *hint_, *wrong_;
+    QVBoxLayout* rows_;
+    QList<QLineEdit*> lines_;
+};
+
 class SetupForm : public Form {
     // A step as it is typed.
     struct Draft {
@@ -55,8 +143,7 @@ public:
             if (s.isFile()) named_ += s.text;
         }
         machines_ = v.needs.machines;
-        presets_ = v.presets;
-        named_ += v.presets;
+        named_ += v.presets + v.files;
         auto* rows = column(nullptr, 14);
 
         auto* machines = column(nullptr, 5);
@@ -112,23 +199,13 @@ public:
         rows->addLayout(hardware);
         if (!single() && owner("requires").isEmpty()) rows->addWidget(hint("The editions without needs of their own share these machines and needs."));
 
-        auto* presets = column(nullptr, 5);
-        presets->addWidget(fieldName("Calc-U presets"));
-        presetHint_ = hint("On the machine of a preset, Launch uses the preset in place of the steps.");
-        presets->addWidget(presetHint_);
-        presetRows_ = column(nullptr, 5);
-        presets->addLayout(presetRows_);
-        presetWrong_ = wrongLabel();
-        presets->addWidget(presetWrong_);
-        auto* addPreset = button("Add a preset");
-        presets->addWidget(addPreset, 0, Qt::AlignLeft);
-        rows->addLayout(presets);
-        connect(addPreset, &QPushButton::clicked, this, [this] {
-            presets_ += QString();
-            rebuildPresets();
-            presetLines_.last()->setFocus();
-            touched();
-        });
+        const auto pick = [this](const QString& now, const QString& types) { return choose(now, types); };
+        presets_ = new FileList({"Calc-U presets", "On the machine of a preset, Launch uses the preset in place of the steps.", "Preset", "Add a preset",
+                                 "Remove the preset", "Calc-U presets (*.pc*);;All files (*)"}, v.presets, pick, [this] { touched(); });
+        rows->addWidget(presets_);
+        files_ = new FileList({"Other files it needs", "Such as a module definition that a preset names. The Preset tab shows them.", "Other file", "Add a file",
+                               "Remove the file", "All files (*)"}, v.files, pick, [this] { edited(); });
+        rows->addWidget(files_);
 
         auto* tested = column(nullptr, 5);
         tested->addWidget(fieldName("Started with these steps on"));
@@ -151,7 +228,6 @@ public:
         scrolled(rows);
         rebuildMachines();
         rebuildSteps();
-        rebuildPresets();
         whatWasTested_ = launched();
         started();
     }
@@ -162,7 +238,8 @@ public:
         v->load.clear();
         for (const Draft& d : steps_)
             if (!d.text.trimmed().isEmpty()) v->load += d.step();
-        v->presets = presetsNamed();
+        v->presets = presets_->named();
+        v->files = files_->named();
     }
     Result result() const override {
         const Variant& now = edition();
@@ -173,12 +250,17 @@ public:
         if (const Hardware uses = hardware(uses_); uses != now.optional) r.changes += change(owner("optional"), "optional", edits::hardware(uses));
         if (v.load != now.load) r.changes += change(v.id, "load", edits::steps(v.load));
         if (v.presets != now.presets) r.changes += change(v.id, "presets", edits::list(v.presets));
+        if (v.files != now.files) r.changes += change(v.id, "files", edits::list(v.files));
         if (tested() != now.tested) r.changes += change(v.id, "tested", edits::list(tested()));
         return r;
     }
 
 protected:
-    QStringList state() const override { return launched() + QStringList{QString::number(presets_.size())} + presets_ + texts(uses_) + tested(); }
+    QStringList state() const override {
+        QStringList s = launched();
+        for (const FileList* l : {presets_, files_}) s += QStringList{QString::number(l->typed().size())} + l->typed();
+        return s + texts(uses_) + tested();
+    }
     bool check() override {
         machinesWrong_->setVisible(machines_.isEmpty());
         stepsWrong_->setVisible(steps_.isEmpty());
@@ -194,13 +276,8 @@ protected:
             setWrong(lines_[i].text, !why.isEmpty());
             ok &= tell(lines_[i].wrong, why);
         }
-        QString why;
-        for (qsizetype i = 0; i < presets_.size(); ++i) {
-            const QString s = presets_[i].trimmed(), one = s.isEmpty() ? QString() : wrongFile(s, named_);
-            setWrong(presetLines_[i], !one.isEmpty());
-            if (why.isEmpty()) why = one;
-        }
-        return tell(presetWrong_, why) && ok;
+        for (FileList* l : {presets_, files_}) ok &= l->check([this](const QString& s) { return wrongFile(s, named_); });
+        return ok;
     }
     void resizeEvent(QResizeEvent* e) override {
         Form::resizeEvent(e);
@@ -220,12 +297,6 @@ private:
         return s;
     }
     static Hardware hardware(const QList<QLineEdit*>& l) { return edits::hardware(texts(l)); }
-    QStringList presetsNamed() const {
-        QStringList s;
-        for (const QString& p : presets_)
-            if (!p.trimmed().isEmpty()) s += p.trimmed();
-        return s;
-    }
     QStringList tested() const {
         QStringList s;
         for (const QCheckBox* b : tested_)
@@ -236,7 +307,7 @@ private:
     QStringList launched() const {
         QStringList s = machines_ + texts(needs_);
         for (const Draft& d : steps_) s += d.all();
-        return s + presetsNamed();
+        return s + presets_->named();
     }
     // Changed steps or presets are untested. As they were again, they are tested again.
     void touched() {
@@ -443,48 +514,17 @@ private:
         return w;
     }
 
-    void rebuildPresets() {
-        clearLayout(presetRows_);
-        presetLines_.clear();
-        presetHint_->setVisible(!presets_.isEmpty());
-        for (qsizetype i = 0; i < presets_.size(); ++i) {
-            auto* box = new QWidget;
-            auto* h = new QHBoxLayout(box);
-            h->setContentsMargins(0, 0, 0, 0);
-            h->setSpacing(6);
-            auto* e = lineEdit("Preset", presets_[i], true);
-            auto* pick = small("…", "Choose a file");
-            auto* remove = small("×", "Remove the preset");
-            h->addWidget(e, 1);
-            h->addWidget(pick);
-            h->addWidget(remove);
-            presetLines_ += e;
-            presetRows_->addWidget(box);
-            connect(e, &QLineEdit::textChanged, this, [this, i](const QString& s) {
-                presets_[i] = s;
-                touched();
-            });
-            connect(pick, &QPushButton::clicked, this, [this, e] {
-                if (const QString s = choose(e->text(), "Calc-U presets (*.pc*);;All files (*)"); !s.isEmpty()) e->setText(s);
-            });
-            connect(remove, &QPushButton::clicked, this, [this, i] {
-                presets_.remove(i);
-                rebuildPresets();
-                touched();
-            });
-        }
-    }
-
-    QStringList machines_, presets_, whatWasTested_;
+    QStringList machines_, whatWasTested_;
     QStringList named_;   // the files the catalog has now
     QList<Draft> steps_;
     bool narrow_ = false, stepsChanged_ = false;
     FlowLayout* chips_;
-    QVBoxLayout *stepRows_, *presetRows_;
+    QVBoxLayout* stepRows_;
+    FileList *presets_, *files_;
     QList<Line> lines_;
-    QList<QLineEdit*> needs_, uses_, presetLines_;
+    QList<QLineEdit*> needs_, uses_;
     QList<QCheckBox*> tested_;
-    QLabel *machinesWrong_, *stepsWrong_, *presetHint_, *presetWrong_, *cleared_;
+    QLabel *machinesWrong_, *stepsWrong_, *cleared_;
 };
 
 }  // namespace

@@ -11,7 +11,7 @@ import sys
 import yaml
 
 REPLACED = ("authors", "language", "source", "rights", "requires", "optional")
-LISTS = ("screenshots", "outputs", "documents", "authors", "language", "presets", "tested")
+LISTS = ("screenshots", "outputs", "documents", "authors", "language", "presets", "files", "tested")
 HARDWARE = {"machines": [], "ram": 0, "slot-1-ram": 0, "slot-2-ram": 0, "slot-1": [], "slot-2": [], "printer": [],
             "interface": [], "disk-drive": [], "other": ""}
 
@@ -31,9 +31,9 @@ def expected(program):
     out["rating"] = program.get("rating", 0)
     out["variants"] = []
     for v in program.get("variants", [None]):
-        own = v or {k: program[k] for k in ("load", "presets", "tested", "known-problem", "launched", "work") if k in program}
+        own = v or {k: program[k] for k in ("load", "presets", "files", "tested", "known-problem", "launched", "work") if k in program}
         e = {k: value(own, k) for k in ("id", "name", "tagline", "details", "instructions", "screenshots", "outputs",
-                                        "documents", "presets", "tested", "known-problem")}
+                                        "documents", "presets", "files", "tested", "known-problem")}
         e |= {k: value(own if k in own else program, k) for k in REPLACED}
         e |= {"load": own["load"], "launched": own.get("launched", 0), "work": own.get("work", {})}
         out["variants"].append(e)

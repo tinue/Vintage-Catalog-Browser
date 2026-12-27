@@ -31,7 +31,7 @@
         {"required": ["requires", "load"], "not": {"required": ["variants"]}},
         {
           "required": ["variants"],
-          "not": {"anyOf": [{"required": ["load"]}, {"required": ["presets"]}, {"required": ["tested"]}, {"required": ["known-problem"]},
+          "not": {"anyOf": [{"required": ["load"]}, {"required": ["presets"]}, {"required": ["files"]}, {"required": ["tested"]}, {"required": ["known-problem"]},
                             {"required": ["launched"]}, {"required": ["work"]}]}
         }
       ],
@@ -54,6 +54,7 @@
         "optional": {"$ref": "#/$defs/optional"},
         "load": {"$ref": "#/$defs/load"},
         "presets": {"$ref": "#/$defs/paths"},
+        "files": {"$ref": "#/$defs/paths"},
         "tested": {"$ref": "#/$defs/tested"},
         "known-problem": {"$ref": "#/$defs/line"},
         "rating": {"type": "integer", "minimum": 1, "maximum": 5},
@@ -107,6 +108,9 @@
               },
               "load": {"$ref": "#/$defs/load"},
               "presets": {
+                "$ref": "#/$defs/paths"
+              },
+              "files": {
                 "$ref": "#/$defs/paths"
               },
               "tested": {

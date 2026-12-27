@@ -70,7 +70,7 @@ struct Variant {
     QString source, rights;
     Hardware needs, optional;
     QList<Step> load;
-    QStringList presets, tested;
+    QStringList presets, files, tested;   // `files`: others that it needs, such as a module that a preset names
     QString knownProblem;
     int launched = 0;
     Work work;

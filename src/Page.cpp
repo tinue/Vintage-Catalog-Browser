@@ -283,7 +283,7 @@ private:
     QVBoxLayout* noneRows_;
 };
 
-// The files that a program is loaded from, or its presets.
+// The files that a program is loaded from, or its presets and the other files that it needs.
 class FilesPage : public Page {
 public:
     QString readOnly() const override { return view_->readOnly(); }
@@ -373,6 +373,7 @@ protected:
         auto* facts = new Facts;
         addHardware(facts, v);
         facts->add("Presets", v.presets.join(", "));
+        facts->add("Other files", v.files.join(", "));
         facts->add("Tested", testedInWords(v));
         rows_->addWidget(facts);
         rows_->addWidget(rule());
