@@ -358,6 +358,8 @@ private slots:
         QCOMPARE(after("a\nb\r\nc\n", "x", "y"), "a\nb\r\nc\n");   // unchanged
         fx.write("t.txt", "\x81");
         QVERIFY(!TextFile::read(fx.at("t.txt")).utf8);
+        fx.write("t.txt", QByteArray("a\0b", 3));
+        QVERIFY(!TextFile::read(fx.at("t.txt")).utf8);
         QVERIFY(!TextFile::read(fx.at("none.txt")).there);
         QCOMPARE(TextFile().with("a\n"), "a\n");
     }
@@ -411,8 +413,7 @@ private slots:
     void listing() {
         const QByteArray data = fx.read("snake.bas");
         QVERIFY(Listing::is(data));
-        const Listing l = Listing::read(data);
-        QVERIFY(l.utf8);
+        const Listing l = Listing::basic(TextFile::read(fx.at("snake.bas")).text);
         QCOMPARE(l.lines.size(), 4);
         QCOMPARE(l.lines[1].number, "20");
         const auto jumps = [&](int line) {
@@ -425,7 +426,6 @@ private slots:
         QCOMPARE(jumps(1), QStringList({"40"}));
         QCOMPARE(jumps(2), QStringList());   // in a string
         QCOMPARE(jumps(3), QStringList({"10", "30"}));
-        QVERIFY(!Listing::read("10 PRINT \"\x81\"").utf8);
         QVERIFY(!Listing::is(QByteArray("\xff\x10\x00\x00", 4)));
     }
     void header() {

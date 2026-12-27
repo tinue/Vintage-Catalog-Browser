@@ -474,6 +474,12 @@ private slots:
         QVERIFY2(onDisk().contains("        load:\n          - assembly: small.asm\n      - id: big"), onDisk());
         QCOMPARE(w->detail()->source()->listing()->toPlainText(), "  .machine pc1600\nstart: ld a,1 ; one");
         QVERIFY(button("Edit")->isEnabled());
+        // A form could not keep such a byte
+        fx->write("small.asm", QByteArray("  nop\0\n", 7));
+        w->select("snake");
+        w->select("disk");
+        button("Source")->click();
+        QVERIFY(!button("Edit")->isEnabled());
         // Back to code: its header has the address
         button("Change link…")->click();
         field("File")->setText("started.bin");

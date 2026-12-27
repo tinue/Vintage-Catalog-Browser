@@ -1,7 +1,7 @@
 #include "SourceView.hpp"
 
 #include <QComboBox>
-#include <QFile>
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -16,6 +16,7 @@
 
 #include "Paths.hpp"
 #include "Text.hpp"
+#include "TextFile.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
 
@@ -186,7 +187,7 @@ void ListingEdit::paintNumbers(QPaintEvent* e) {
     }
 }
 
-SourceView::SourceView(QWidget* parent) : QWidget(parent) {
+SourceView::SourceView(const Empty& empty, QWidget* parent) : QWidget(parent), empty_(empty) {
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 10, 0, 10);
     auto* top = new QHBoxLayout;
@@ -221,17 +222,17 @@ SourceView::SourceView(QWidget* parent) : QWidget(parent) {
     });
 }
 
-void SourceView::show(const QList<SourceFile>& files, bool links, int step) {
+void SourceView::show(const QList<SourceFile>& files, bool links, int index) {
     all_ = files;
     links_ = links;
     files_->clear();
     int at = 0;
     for (int i = 0; i < files.size(); ++i) {
         files_->addItem(paths::name(files[i].file));
-        if (files[i].text) at = i;   // the last one is what runs
+        if (files[i].text()) at = i;   // the last one is what runs
     }
     for (int i = 0; i < files.size(); ++i)
-        if (files[i].step == step) at = i;
+        if (files[i].index == index) at = i;
     files_->setCurrentIndex(files.isEmpty() ? -1 : at);
     files_->setVisible(files.size() > 1);
     {
@@ -257,16 +258,16 @@ std::optional<SourceFile> SourceView::current() const {
     return i >= 0 && i < all_.size() ? std::optional(all_[i]) : std::nullopt;
 }
 
-void SourceView::explain(const QString& title, const QStringList& paragraphs, const QString& button) {
+void SourceView::explain(const QString& title, const QStringList& paragraphs, const QString& button, bool link) {
     clearLayout(whyRows_);
     QList<QPair<QString, std::function<void()>>> buttons;
-    if (links_) buttons.append({button, [this] { emit linkWanted(); }});
+    if (link) buttons.append({button, [this] { emit linkWanted(); }});
     whyRows_->addWidget(emptyState(title, paragraphs, buttons));
 }
 
 void SourceView::open() {
     const auto now = current();
-    const bool text = now && now->text;
+    const bool text = now && now->text();
     name_->setVisible(text && all_.size() == 1);
     for (QWidget* w : std::initializer_list<QWidget*>{find_, edit_}) w->setVisible(text);
     link_->setVisible(text && links_);
@@ -276,39 +277,37 @@ void SourceView::open() {
     readOnly_ = "There is no text to edit. Change link… names another file";
     edit_->show({});
     if (!now) {
-        readOnly_ = "There is no source file";
-        explain("No source file", {"Launch only types the lines in Setup."}, "Link a file…");
+        readOnly_ = empty_.readOnly;
+        explain(empty_.title, {empty_.text}, empty_.button, true);
         return;
     }
-    if (now->kind == Step::Type) {
+    if (now->format == SourceFile::Typed) {
         link_->hide();
         name_->setText("Typed by Launch");
         about_ = text::count(now->typed.size(), "line", "lines") + ", from the steps in Setup";
         readOnly_ = "There is no file. The lines are steps of Launch, in Setup";
-        edit_->show(Listing::read(now->typed.join('\n').toUtf8()));
+        edit_->show(Listing::basic(now->typed.join('\n')));
         return info();
     }
     const QString name = paths::name(now->file);
     name_->setText(name);
-    QFile f(now->file);
-    const bool there = f.open(QIODevice::ReadOnly);
     if (!text) {
-        const bool basic = now->kind == Step::Basic;
-        QStringList s{QString(basic ? "Tokenized BASIC" : "Machine code") + (there ? ", " + text::size(f.size()) : ". The file is missing") +
+        const QFileInfo f(now->file);
+        const bool basic = now->format == SourceFile::Tokenized;
+        QStringList s{QString(basic ? "Tokenized BASIC" : "Machine code") + (f.isFile() ? ", " + text::size(f.size()) : ". The file is missing") +
                       ". It has no text to edit."};
         if (links_)
             s += basic ? "When you have a listing, link the .bas file here. Launch then loads the listing."
                        : "When you have disassembled it, link the .asm file here. Launch then sends the source to Calc-U-1600, and the "
                          "binary file is no longer needed.";
-        explain(name, s, "Change link…");
-    } else if (!there) {
+        explain(name, s, "Change link…", links_);
+    } else if (const TextFile f = TextFile::read(now->file); !f.there) {
         about_ = "The file is missing";
-        readOnly_ = QString("The file is missing. ") + (now->preset ? "Setup" : "Change link…") + " names another one";
+        readOnly_ = QString("The file is missing. ") + (now->format == SourceFile::Yaml ? "Setup" : "Change link…") + " names another one";
     } else {
-        const QByteArray data = f.readAll();
-        const Listing l = now->preset ? Listing::yaml(data) : now->kind == Step::Assembly ? Listing::assembly(data) : Listing::read(data);
-        about_ = text::size(data.size()) + ", " + text::count(l.lines.size(), "line", "lines") + (l.utf8 ? "" : ", not UTF-8");
-        readOnly_ = l.utf8 ? "" : "Only a UTF-8 file can be edited here";
+        const Listing l = now->format == SourceFile::Yaml ? Listing::yaml(f.text) : now->format == SourceFile::Assembly ? Listing::assembly(f.text) : Listing::basic(f.text);
+        about_ = text::size(f.bytes.size()) + ", " + text::count(l.lines.size(), "line", "lines") + (f.utf8 ? "" : ", not UTF-8");
+        readOnly_ = f.utf8 ? "" : "Only a UTF-8 file can be edited here";
         edit_->show(l);
     }
     info();

@@ -3,19 +3,15 @@
 #pragma once
 
 #include "Catalog.hpp"
-#include "EditForms.hpp"
 #include "Marks.hpp"
+#include "Page.hpp"
 #include "Preset.hpp"
 #include "Widgets.hpp"
 
-class ManualView;
 class QComboBox;
 class QLineEdit;
-class QScrollArea;
 class QStackedWidget;
 class QGridLayout;
-class QTextBrowser;
-class QVBoxLayout;
 class SourceView;
 
 class DetailPanel : public Panel {
@@ -26,7 +22,7 @@ public:
     explicit DetailPanel(QWidget* parent = nullptr);
     // All the names of the tabs can be read, however small the window is.
     static constexpr int kTightTabs = 590;
-    void setCatalog(const Catalog* c) { catalog_ = c; program_ = nullptr; rawId_.clear(); }
+    void setCatalog(const Catalog* c) { catalog_ = c; program_ = nullptr; }
     // `machine`: the one of the filter, or empty.
     void show(const Program* p, const QString& machine);
     void setReader(bool on);
@@ -54,9 +50,9 @@ public:
     Tab tab() const { return tab_; }
     void setTab(Tab t);
     const Launch& launch() const { return launch_; }
-    SourceView* source() const { return source_; }
-    SourceView* preset() const { return preset_; }
-    SourceView* raw() const { return raw_; }
+    SourceView* source() const { return tabbed_[Source]->view(); }
+    SourceView* preset() const { return tabbed_[Preset]->view(); }
+    SourceView* raw() const { return tabbed_[Raw]->view(); }
 
 signals:
     void launched();
@@ -73,14 +69,7 @@ protected:
 private:
     void showVariant();
     void showLaunch();
-    void fillAbout();
-    void fillInstructions();
-    void fillSetup();
-    void fillManual();
-    void fillRaw();   // from the file as it is now
     void showButtons();
-    QString instructionsFile() const;       // as the catalog names it: the edition's, else the program's
-    QList<SourceFile> sources() const;
     const Catalog* catalog_ = nullptr;
     const Program* program_ = nullptr;
     QString filterMachine_;
@@ -95,22 +84,12 @@ private:
     QGridLayout* noteRows_;
     QPushButton *back_, *go_, *tabs_[kTabs], *edit_, *cancel_, *save_;
     QStackedWidget* pages_;
-    QScrollArea *about_, *setup_;
-    QVBoxLayout *aboutRows_, *setupRows_, *noHelpRows_;
-    QWidget *helpBar_, *noHelp_, *foot_;
-    QWidget* noManual_;
-    QLabel* helpFile_;
-    bool manualStale_ = false;              // it is read once its tab is shown
-    QByteArray rawOf_;                      // the file that Raw shows a part of,
-    QString rawId_;                         // and of which program; empty: to be filled again
+    Page* tabbed_[kTabs];
+    QWidget* foot_;
     Form* form_ = nullptr;
     QString id_, editionId_;               // what was shown last, also over a new reading of the catalog
     bool refused_ = false;                  // the alert is about the form
     bool stale_ = false;                    // the colours have changed behind the form
-    QTextBrowser* text_;
-    SourceView *source_, *preset_, *raw_;
-    QWidget* noPreset_;
-    ManualView* manual_;
     QWidget* editionBox_;
     QComboBox *edition_, *runOn_;
     Stars* stars_;

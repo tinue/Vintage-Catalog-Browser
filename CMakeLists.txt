@@ -31,6 +31,7 @@ add_library(catalog STATIC
   src/Marks.cpp     src/Marks.hpp      # the owner's marks, and how they are written
   src/Paths.cpp     src/Paths.hpp      # a path as the user sees it
   src/Preset.cpp    src/Preset.hpp     # what Calc-U-1600 is given
+  src/SourceFile.cpp src/SourceFile.hpp  # what a program is loaded from
   src/TextFile.cpp  src/TextFile.hpp)  # a listing or instructions, edited
 target_include_directories(catalog PUBLIC src)
 target_link_libraries(catalog PUBLIC Qt6::Core)
@@ -49,7 +50,10 @@ add_library(browser STATIC
   src/ProgramList.cpp  src/ProgramList.hpp   # the list, and the wall of displays
   src/SourceView.cpp   src/SourceView.hpp    # the listing
   src/ManualView.cpp   src/ManualView.hpp    # the documents
-  src/EditForms.cpp    src/EditForms.hpp     # a program, edited
+  src/Form.cpp         src/Form.hpp          # a program, edited: what all forms have
+  src/FormParts.cpp    src/FormParts.hpp     # and are made of
+  src/FormAbout.cpp    src/FormText.cpp      src/FormLink.cpp  src/FormManual.cpp  src/FormSetup.cpp
+  src/Page.cpp         src/Page.hpp          # the tabs of a program
   src/DetailPanel.cpp  src/DetailPanel.hpp   # one program, and Launch
   src/Emulator.hpp                           # Calc-U-1600
   src/MainWindow.cpp   src/MainWindow.hpp)

@@ -3,8 +3,8 @@
 #include <QMainWindow>
 
 #include "CatalogFile.hpp"
-#include "EditForms.hpp"
 #include "Filter.hpp"
+#include "Form.hpp"
 #include "Marks.hpp"
 
 class DetailPanel;

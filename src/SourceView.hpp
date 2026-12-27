@@ -3,8 +3,8 @@
 
 #include <QPlainTextEdit>
 
-#include "EditForms.hpp"
 #include "Listing.hpp"
+#include "SourceFile.hpp"
 
 class QComboBox;
 class QLabel;
@@ -39,9 +39,13 @@ private:
 class SourceView : public QWidget {
     Q_OBJECT
 public:
-    explicit SourceView(QWidget* parent = nullptr);
-    // `links`: with the button that names another file. `step`: whose file to show, if it is there.
-    void show(const QList<SourceFile>& files, bool links, int step = -1);
+    // What it says when there is no file, and why nothing can be edited then.
+    struct Empty {
+        QString title, text, button, readOnly;
+    };
+    explicit SourceView(const Empty& empty, QWidget* parent = nullptr);
+    // `links`: with the button that names another file. `index`: the one to show, if it is there.
+    void show(const QList<SourceFile>& files, bool links, int index = -1);
     // A text that is only read here.
     void show(const QString& name, const QString& about, const Listing& text);
     std::optional<SourceFile> current() const;
@@ -50,13 +54,14 @@ public:
     QString readOnly() const { return readOnly_; }
 
 signals:
-    void linkWanted();
+    void linkWanted();   // by either button
     void opened();   // another file is shown
 
 private:
     void open();
-    void explain(const QString& title, const QStringList& paragraphs, const QString& button);
+    void explain(const QString& title, const QStringList& paragraphs, const QString& button, bool link);
     void info();
+    const Empty empty_;
     QComboBox* files_;
     QList<SourceFile> all_;
     bool links_ = false;

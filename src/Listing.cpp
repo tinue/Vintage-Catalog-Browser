@@ -2,12 +2,8 @@
 
 #include <QRegularExpression>
 
-#include "TextFile.hpp"
-
-static QByteArray withoutMark(const QByteArray& file) { return file.startsWith("\xef\xbb\xbf") ? file.mid(3) : file; }
-
 bool Listing::is(const QByteArray& file) {
-    const QByteArray start = withoutMark(file).trimmed();
+    const QByteArray start = (file.startsWith("\xef\xbb\xbf") ? file.mid(3) : file).trimmed();
     return !start.isEmpty() && start[0] >= '0' && start[0] <= '9' && !file.contains('\0');
 }
 
@@ -60,9 +56,8 @@ QList<Listing::Part> Listing::parts(const QString& text) {
 }
 
 // The lines counted. `remark`: where in a line the remark starts, or -1.
-static Listing counted(const QByteArray& file, int first, int (*remark)(const QString&)) {
+static Listing counted(QString text, int first, int (*remark)(const QString&)) {
     Listing l;
-    QString text = decoded(withoutMark(file), &l.utf8);
     if (text.endsWith('\n')) text.chop(1);
     for (const QString& s : text.split('\n')) {
         Listing::Line line{QString::number(l.lines.size() + first), s, {}};
@@ -72,8 +67,8 @@ static Listing counted(const QByteArray& file, int first, int (*remark)(const QS
     return l;
 }
 
-Listing Listing::assembly(const QByteArray& file) {
-    return counted(file, 1, [](const QString& s) {
+Listing Listing::assembly(const QString& text) {
+    return counted(text, 1, [](const QString& s) {
         QChar quote;
         for (int i = 0; i < s.size(); ++i) {
             const QChar c = s[i];
@@ -86,8 +81,8 @@ Listing Listing::assembly(const QByteArray& file) {
     });
 }
 
-Listing Listing::yaml(const QByteArray& file, int firstLine) {
-    return counted(file, firstLine, [](const QString& s) {
+Listing Listing::yaml(const QString& text, int firstLine) {
+    return counted(text, firstLine, [](const QString& s) {
         QChar quote;
         for (int i = 0; i < s.size(); ++i) {
             const QChar c = s[i], before = i ? s[i - 1] : QChar(' ');
@@ -100,12 +95,11 @@ Listing Listing::yaml(const QByteArray& file, int firstLine) {
     });
 }
 
-Listing Listing::read(const QByteArray& file) {
+Listing Listing::basic(const QString& text) {
     Listing l;
-    QString text = decoded(withoutMark(file), &l.utf8);
-    text.remove(QChar(0x1a));   // the end of file of CP/M and the PC-1600
     static const QRegularExpression numbered("^\\s*(\\d+)\\s?(.*)$");
-    for (const QString& s : text.split('\n')) {
+    // Without the end of file of CP/M and the PC-1600, wherever it stands
+    for (const QString& s : QString(text).remove(QChar(0x1a)).split('\n')) {
         if (s.trimmed().isEmpty()) continue;
         const auto m = numbered.match(s);
         Line line{m.captured(1), m.hasMatch() ? m.captured(2) : s, {}};
