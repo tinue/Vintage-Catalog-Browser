@@ -515,7 +515,7 @@ private slots:
         QVERIFY(check("the emulator")->isChecked());
         button("Add a step")->click();
         QVERIFY(!check("the emulator")->isChecked());
-        QVERIFY(says("Cleared, because the steps have changed."));
+        QVERIFY(says("Cleared, because steps or presets have changed."));
         button("Save")->click();
         QTRY_VERIFY(says("What should be typed?"));
         field("Step 3")->setText("CLOAD");
@@ -530,6 +530,68 @@ private slots:
         QVERIFY(!w->detail()->form());
         QVERIFY2(onDisk().contains("      machines: [PC-1600]\n      ram: 48\n    optional:\n      printer: [CE-150, CE-1600P]\n    load:\n      - basic: snake.bas\n"
                                    "      - type: CLOAD\n        mode: run\n      - type: RUN\n        mode: run\n  - id: disk\n"), onDisk());
+    }
+    void showsAndEditsThePreset() {
+        w->select("snake");
+        button("Preset")->click();
+        QTRY_VERIFY(says("No preset of its own"));
+        QVERIFY(!button("Edit")->isEnabled());
+        fx->write("a.pc1600", "# One\r\nfamily: PC-1600\r\nkeys:   # typed\r\n");
+        fx->write("b.pc1600", "family: PC-1600\n");
+        button("Add a preset in Setup")->click();
+        QCOMPARE(w->detail()->tab(), DetailPanel::Setup);
+        QVERIFY(check("the emulator")->isChecked());
+        button("Add a preset")->click();
+        QTRY_VERIFY(!w->detail()->findChildren<QLineEdit*>().isEmpty());
+        QTest::qWait(10);
+        field("Preset")->setText("a.pc1600");
+        QVERIFY(!check("the emulator")->isChecked());   // another preset is another thing to start
+        button("Add a preset")->click();
+        QTest::qWait(10);
+        named<QLineEdit>("Preset", 1)->setText("b.pc1600");
+        button("Save")->click();
+        QVERIFY2(onDisk().contains("    presets:\n      - a.pc1600\n      - b.pc1600\n    load:\n"), onDisk());
+        button("Preset")->click();
+        QCOMPARE(w->detail()->preset()->listing()->toPlainText(), "# One\nfamily: PC-1600\nkeys:   # typed");
+        const QByteArray catalog = onDisk();
+        button("Edit")->click();
+        area("Preset")->setPlainText("# Two\nfamily: PC-1600\n");
+        button("Save")->click();
+        QCOMPARE(fx->read("a.pc1600"), "# Two\r\nfamily: PC-1600\r\n");
+        QCOMPARE(onDisk(), catalog);
+        QCOMPARE(w->detail()->tab(), DetailPanel::Preset);
+        QVERIFY(w->detail()->preset()->listing()->toPlainText().startsWith("# Two"));
+        // The other one stays chosen after it was edited
+        auto* files = named<QComboBox>("Source to show");
+        files->setCurrentIndex(1);
+        emit files->activated(1);
+        button("Edit")->click();
+        area("Preset")->setPlainText("family: PC-1500\n");
+        button("Save")->click();
+        QCOMPARE(fx->read("b.pc1600"), "family: PC-1500\n");
+        QCOMPARE(files->currentIndex(), 1);
+        QFile::remove(fx->at("b.pc1600"));
+        w->select("byhand");
+        w->select("snake");
+        button("Preset")->click();
+        files->setCurrentIndex(1);
+        emit files->activated(1);
+        QVERIFY(!button("Edit")->isEnabled());
+        button("Launch")->click();
+        QVERIFY(!button("Preset"));   // the reader has none
+    }
+    void theSmallestWindowShowsTheTabs() {
+        w->select("disk");
+        w->resize(w->minimumSize());
+        QTest::qWait(20);
+        int end = 0;
+        for (const char* name : {"About", "Instructions", "Source", "Preset", "Manual", "Setup"}) {
+            auto* b = button(name);
+            QVERIFY2(b && b->width() >= b->fontMetrics().horizontalAdvance(b->text()) + 8, name);
+            QVERIFY(b->x() >= end);
+            end = b->x() + b->width();
+        }
+        QVERIFY(end <= w->detail()->width() - 12);
     }
     void testedComesBack() {
         w->select("snake");

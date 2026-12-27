@@ -544,7 +544,7 @@ class TextForm : public Form {
 public:
     TextForm(Kind kind, const Place& place) : Form(kind, place) {
         const Variant& v = edition();
-        const bool source = kind == Source;
+        const bool source = kind != Instructions;   // or a preset
         const QString named = v.instructions.isEmpty() ? program().instructions : v.instructions;
         fresh_ = !source && named.isEmpty();
         if (!fresh_) path_ = source ? place.source->file : place.catalog->path(named);
@@ -580,7 +580,7 @@ public:
         }
         text_ = new QPlainTextEdit;
         text_->setObjectName("area");
-        text_->setAccessibleName(source ? "Source" : "Instructions");
+        text_->setAccessibleName(kind == Preset ? "Preset" : source ? "Source" : "Instructions");
         text_->setFont(theme::mono(13));
         text_->setLineWrapMode(source ? QPlainTextEdit::NoWrap : QPlainTextEdit::WidgetWidth);
         text_->setPlainText(file_.text);
@@ -632,7 +632,7 @@ private:
         int n = 0;
         for (const Program& p : place_.catalog->programs)
             for (const Variant& v : p.variants) {
-                QStringList named = p.instructionsOf(v);
+                QStringList named = p.instructionsOf(v) + v.presets;
                 for (const Step& s : v.load)
                     if (s.isFile()) named += s.text;
                 n += std::any_of(named.begin(), named.end(), [&](const QString& s) { return place_.catalog->path(s) == path_; });
@@ -1098,7 +1098,7 @@ public:
             presets_ += QString();
             rebuildPresets();
             presetLines_.last()->setFocus();
-            edited();
+            touched();
         });
 
         auto* tested = column(nullptr, 5);
@@ -1114,7 +1114,7 @@ public:
         }
         where->addStretch();
         tested->addLayout(where);
-        cleared_ = hint("Cleared, because the steps have changed. Tick it again after a test.");
+        cleared_ = hint("Cleared, because steps or presets have changed. Tick it again after a test.");
         cleared_->hide();
         tested->addWidget(cleared_);
         rows->addLayout(tested);
@@ -1149,7 +1149,7 @@ public:
     }
 
 protected:
-    QStringList state() const override { return launched() + presets_ + texts(uses_) + tested(); }
+    QStringList state() const override { return launched() + QStringList{QString::number(presets_.size())} + presets_ + texts(uses_) + tested(); }
     bool check() override {
         machinesWrong_->setVisible(machines_.isEmpty());
         stepsWrong_->setVisible(steps_.isEmpty());
@@ -1207,13 +1207,13 @@ private:
             if (b->isChecked()) s += b->property("value").toString();
         return s;
     }
-    // What a test is about: the machines, the steps and the needs.
+    // What a test is about: the machines, the steps, the needs and the presets.
     QStringList launched() const {
         QStringList s = machines_ + texts(needs_);
         for (const Draft& d : steps_) s += d.all();
-        return s;
+        return s + presetsNamed();
     }
-    // Changed steps are untested steps. As they were again, they are tested again.
+    // Changed steps or presets are untested. As they were again, they are tested again.
     void touched() {
         const bool now = launched() != whatWasTested_;
         if (now != stepsChanged_) {
@@ -1440,7 +1440,7 @@ private:
             presetRows_->addWidget(box);
             connect(e, &QLineEdit::textChanged, this, [this, i](const QString& s) {
                 presets_[i] = s;
-                edited();
+                touched();
             });
             connect(pick, &QPushButton::clicked, this, [this, e] {
                 if (const QString s = choose(e->text(), "Calc-U presets (*.pc*);;All files (*)"); !s.isEmpty()) e->setText(s);
@@ -1448,7 +1448,7 @@ private:
             connect(remove, &QPushButton::clicked, this, [this, i] {
                 presets_.remove(i);
                 rebuildPresets();
-                edited();
+                touched();
             });
         }
     }
@@ -1480,7 +1480,8 @@ Form* Form::create(Kind kind, const Place& place) {
     switch (kind) {
         case About: return new AboutForm(place);
         case Instructions:
-        case Source: return new TextForm(kind, place);
+        case Source:
+        case Preset: return new TextForm(kind, place);
         case InstructionsLink:
         case SourceLink: return new LinkForm(kind, place);
         case Manual: return new ManualForm(place);

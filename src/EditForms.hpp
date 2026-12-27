@@ -15,6 +15,7 @@ struct SourceFile {
     QString file;       // absolute
     bool text;          // a listing or an assembly source; else nothing to read
     QStringList typed;
+    bool preset = false;   // a preset of Calc-U; `step` counts these
 };
 
 QString stepName(Step::Kind kind);   // "Load BASIC"
@@ -22,7 +23,7 @@ QString stepName(Step::Kind kind);   // "Load BASIC"
 class Form : public QWidget {
     Q_OBJECT
 public:
-    enum Kind { About, Instructions, InstructionsLink, Source, SourceLink, Manual, Setup };
+    enum Kind { About, Instructions, InstructionsLink, Source, SourceLink, Preset, Manual, Setup };
     struct Place {
         const Catalog* catalog;
         const Program* program;

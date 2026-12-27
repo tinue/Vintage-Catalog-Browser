@@ -82,6 +82,7 @@ QPushButton[look="left"]:focus, QPushButton[look="right"]:focus { border: 1px so
 QPushButton[look="left"]:disabled, QPushButton[look="right"]:disabled { background: transparent; color: %bandLine; }
 QPushButton[look="tab"] { background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0;
     padding: 0 14px; min-height: 29px; }
+QPushButton[look="tab"][tight="true"] { padding-left: 5px; padding-right: 5px; }
 QPushButton[look="tab"]:checked { border-bottom-color: %accent; }
 QPushButton[look="tab"][weak="true"] { color: %fg3; }
 QPushButton[look="tab"]:focus { background: %well; }

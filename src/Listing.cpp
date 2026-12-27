@@ -58,7 +58,8 @@ QList<Listing::Part> Listing::parts(const QString& text) {
     return all;
 }
 
-Listing Listing::assembly(const QByteArray& file) {
+// The lines counted from 1. `remark`: where in a line the remark starts, or -1.
+static Listing counted(const QByteArray& file, int (*remark)(const QString&)) {
     Listing l;
     QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
     QString text = utf8.decode(withoutMark(file));
@@ -66,21 +67,39 @@ Listing Listing::assembly(const QByteArray& file) {
     text.replace("\r\n", "\n").replace('\r', '\n');
     if (text.endsWith('\n')) text.chop(1);
     for (const QString& s : text.split('\n')) {
-        Line line{QString::number(l.lines.size() + 1), s, {}};
+        Listing::Line line{QString::number(l.lines.size() + 1), s, {}};
+        if (const int at = remark(s); at >= 0) line.parts.append({at, int(s.size()) - at, Listing::Remark});
+        l.lines.append(line);
+    }
+    return l;
+}
+
+Listing Listing::assembly(const QByteArray& file) {
+    return counted(file, [](const QString& s) {
         QChar quote;
-        for (qsizetype i = 0; i < s.size(); ++i) {
+        for (int i = 0; i < s.size(); ++i) {
             const QChar c = s[i];
             if (!quote.isNull()) {
                 if (c == quote) quote = {};
             } else if (c == '"' || (c == '\'' && s.indexOf('\'', i + 1) == i + 2)) quote = c;   // AF' is a register
-            else if (c == ';') {
-                line.parts.append({int(i), int(s.size() - i), Remark});
-                break;
-            }
+            else if (c == ';') return i;
         }
-        l.lines.append(line);
-    }
-    return l;
+        return -1;
+    });
+}
+
+Listing Listing::preset(const QByteArray& file) {
+    return counted(file, [](const QString& s) {
+        QChar quote;
+        for (int i = 0; i < s.size(); ++i) {
+            const QChar c = s[i], before = i ? s[i - 1] : QChar(' ');
+            if (!quote.isNull()) {
+                if (c == quote) quote = {};
+            } else if ((c == '"' || c == '\'') && (before.isSpace() || before == '[' || before == '{' || before == ',')) quote = c;
+            else if (c == '#' && before.isSpace()) return i;
+        }
+        return -1;
+    });
 }
 
 Listing Listing::read(const QByteArray& file) {

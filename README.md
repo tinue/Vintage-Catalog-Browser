@@ -41,6 +41,7 @@ go elsewhere with changes, the window asks first.
 | About | Screenshots, name, tagline, description, category, authors and so on. For a program with editions, the form shows what belongs to all of them and what only to this one |
 | Instructions | The text of the Markdown file. Without one, **Write instructions** makes a new file, **Link a file…** names one that is there |
 | Source | The text of the listing (`.bas`) or assembly source (`.asm`). Machine code and tokenized BASIC have no text to edit |
+| Preset | The text of the preset file. Setup names the files, adds and removes them. Launch uses a preset in place of the steps, so the two can differ |
 | Manual | The list of manuals: files or web addresses |
 | Setup | Machines, the steps of Launch, hardware, presets and whether the program was started with these steps |
 
@@ -52,7 +53,7 @@ go elsewhere with changes, the window asks first.
   (PC-1600), 156 x 7 (PC-1500), 120 x 7 (PC-1403, 1460), 80 x 7 (PC-1401, 1402, 1421), 150 x 32 (PC-1350, 1360) and
   120 x 14 (PC-1261, 1475). Copy Screen works for the PC-1500 and PC-1600 only.
 - **Change link…**, on Instructions and Source, names another file. Files are never moved or deleted.
-- When you change the steps, the machines or the needs in Setup, *Started with these steps* is cleared. Tick it again after
+- When you change the steps, the machines, the needs or the list of presets in Setup, *Started with these steps* is cleared. Tick it again after
   a test. Another file for Launch clears it too.
 - Only UTF-8 files can be edited. Their line ends stay as they are.
 

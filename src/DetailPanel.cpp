@@ -131,7 +131,7 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
 
     auto* tabs = new QHBoxLayout;
     tabs->setSpacing(0);
-    const char* const titles[] = {"About", "Instructions", "Source", "Manual", "Setup"};
+    const char* const titles[] = {"About", "Instructions", "Source", "Preset", "Manual", "Setup"};
     for (int i = 0; i < kTabs; ++i) {
         tabs_[i] = button(titles[i], "tab");
         tabs_[i]->setAutoExclusive(true);
@@ -179,7 +179,18 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     noManual_ = emptyState("No manual yet", {"A manual is a file on your disk or a web address."}, {{"Add a manual", [this] { emit editWanted(Form::Manual); }}});
     manualRows->addWidget(manual_, 1);
     manualRows->addWidget(noManual_, 1);
-    for (QWidget* w : std::initializer_list<QWidget*>{about_, help, source_, manual, setup_}) pages_->addWidget(w);
+    auto* presets = new QWidget;
+    auto* presetRows = new QVBoxLayout(presets);
+    presetRows->setContentsMargins(0, 0, 0, 0);
+    preset_ = new SourceView;
+    noPreset_ = emptyState("No preset of its own", {"Launch makes one from the steps in Setup."}, {{"Add a preset in Setup", [this] {
+        setTab(Setup);
+        emit editWanted(Form::Setup);
+    }}});
+    presetRows->addWidget(preset_, 1);
+    presetRows->addWidget(noPreset_, 1);
+    connect(preset_, &SourceView::opened, this, &DetailPanel::showButtons);
+    for (QWidget* w : std::initializer_list<QWidget*>{about_, help, source_, presets, manual, setup_}) pages_->addWidget(w);
     connect(relink, &QPushButton::clicked, this, [this] { emit editWanted(Form::InstructionsLink); });
     connect(source_, &SourceView::linkWanted, this, [this] { emit editWanted(Form::SourceLink); });
     connect(source_, &SourceView::opened, this, &DetailPanel::showButtons);
@@ -267,7 +278,7 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
     connect(go_, &QPushButton::clicked, this, &DetailPanel::launched);
     connect(again, &QPushButton::clicked, this, [this] { emit refused_ ? saveWanted() : retried(); });
     connect(edit_, &QPushButton::clicked, this, [this] {
-        static constexpr Form::Kind kinds[] = {Form::About, Form::Instructions, Form::Source, Form::Manual, Form::Setup};
+        static constexpr Form::Kind kinds[] = {Form::About, Form::Instructions, Form::Source, Form::Preset, Form::Manual, Form::Setup};
         emit editWanted(kinds[tab_]);
     });
     connect(cancel_, &QPushButton::clicked, this, &DetailPanel::end);
@@ -294,6 +305,18 @@ DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
         showLaunch();
     });
     setReader(false);
+}
+
+void DetailPanel::resizeEvent(QResizeEvent* e) {
+    Panel::resizeEvent(e);
+    const bool tight = width() < kTightTabs;
+    for (QPushButton* t : tabs_) {
+        if (t->property("tight").toBool() == tight) continue;
+        theme::set(t, "tight", tight);
+        const QString name = t->text();   // a button keeps its size until its text changes
+        t->setText({});
+        t->setText(name);
+    }
 }
 
 QString DetailPanel::machine() const { return runOn_->currentText(); }
@@ -366,17 +389,23 @@ void DetailPanel::showVariant() {
     };
     tab(Instructions, !p.instructionsOf(v).isEmpty() || (reader_ && papers.isEmpty()), "The catalog has no instructions for this program");
     tab(Source, text, "There is no text to read");
+    tab(Preset, !v.presets.isEmpty(), "This program has no preset of its own");
     tab(Manual, !papers.isEmpty(), "This program has no manual");
     tabs_[Manual]->setText(papers.size() > 1 ? QString("Manual (%1)").arg(papers.size()) : "Manual");
 
     fillAbout();
     fillInstructions();
     fillSetup();
-    const auto shown = source_->current();
-    const bool again = shown && shownSource_ == p.id + '/' + v.id;
+    const auto shown = source_->current(), shownPreset = preset_->current();
+    const bool samePlace = shownSource_ == p.id + '/' + v.id, again = shown && samePlace;
     shownSource_ = p.id + '/' + v.id;
     editionId_ = v.id;
     source_->show(files, !reader_, again ? shown->step : -1);
+    QList<SourceFile> presets;
+    for (int i = 0; i < v.presets.size(); ++i) presets.append({i, Step::Store, catalog_->path(v.presets[i]), true, {}, true});
+    preset_->show(presets, false, samePlace && shownPreset ? shownPreset->step : 0);
+    preset_->setVisible(!presets.isEmpty());
+    noPreset_->setVisible(presets.isEmpty());
     manual_->show(*catalog_, papers);
     manual_->setVisible(!papers.isEmpty() || reader_);
     noManual_->setVisible(papers.isEmpty() && !reader_);
@@ -425,7 +454,7 @@ void DetailPanel::setUnsaved(const QString& what, const QString& why) {
 }
 
 void DetailPanel::setTab(Tab t) {
-    if (reader_ && (t == About || t == Setup)) t = Instructions;
+    if (reader_ && (t == About || t == Preset || t == Setup)) t = Instructions;
     if (!tabs_[t]->isEnabled()) t = t == Instructions && tabs_[Manual]->isEnabled() ? Manual : reader_ && tabs_[Instructions]->isEnabled() ? Instructions : reader_ ? Manual : About;
     tab_ = t;
     tabs_[t]->setChecked(true);
@@ -440,6 +469,7 @@ void DetailPanel::showButtons() {
     save_->setVisible(form_);
     QString why;
     if (tab_ == Source) why = source_->readOnly();
+    else if (tab_ == Preset) why = variant_ >= 0 && program_ && variant().presets.isEmpty() ? "There is no preset file. Setup adds one" : preset_->readOnly();
     else if (tab_ == Instructions && program_ && !instructionsFile().isEmpty()) {
         const TextFile f = TextFile::read(catalog_->path(instructionsFile()));
         why = !f.there ? "The file is missing. Change link… names another one" : !f.utf8 ? "Only a UTF-8 file can be edited here" : "";
@@ -452,7 +482,7 @@ void DetailPanel::showButtons() {
 
 void DetailPanel::begin(Form::Kind kind) {
     if (!program_ || form_ || reader_) return;
-    form_ = Form::create(kind, {catalog_, program_, variant_, source_->current()});
+    form_ = Form::create(kind, {catalog_, program_, variant_, (kind == Form::Preset ? preset_ : source_)->current()});
     pages_->addWidget(form_);
     pages_->setCurrentWidget(form_);
     foot_->hide();
@@ -514,7 +544,7 @@ void DetailPanel::setReader(bool on) {
     reader_ = on;
     back_->setVisible(on);
     stars_->setBrief(on);
-    for (const Tab t : {About, Setup}) tabs_[t]->setVisible(!on);
+    for (const Tab t : {About, Preset, Setup}) tabs_[t]->setVisible(!on);
     tab_ = on ? Instructions : About;
     if (program_) showVariant();
 }
@@ -675,12 +705,10 @@ void DetailPanel::fillSetup() {
     const Variant& v = variant();
     auto* facts = new Facts;
     const QString needs = inWords(v.needs);
-    QStringList presets;
-    for (const QString& s : v.presets) presets += paths::name(s);
     facts->add("Machine", v.needs.machines.join(", "));
     facts->add("Needs", needs.isEmpty() ? "Nothing else" : needs);
     facts->add("Can also use", inWords(v.optional));
-    facts->add("Presets", presets.join(", "));
+    facts->add("Presets", v.presets.join(", "));
     facts->add("Tested", testedInWords(v));
     setupRows_->addWidget(facts);
     setupRows_->addWidget(rule());
@@ -703,7 +731,7 @@ void DetailPanel::fillSetup() {
         QLabel* number = label("small", theme::body(13), QString::number(i + 1));
         QLabel* kind = label("", theme::body(13), stepName(s.kind));
         for (QLabel* l : {number, kind}) l->setWordWrap(false);
-        auto* what = label("", s.kind == Step::Note ? theme::body(13) : theme::mono(13), s.isFile() ? paths::name(s.text) : s.text);
+        auto* what = label("", s.kind == Step::Note ? theme::body(13) : theme::mono(13), s.text);
         what->setTextFormat(Qt::PlainText);
         what->setTextInteractionFlags(Qt::TextSelectableByMouse);
         auto* words = new QVBoxLayout;

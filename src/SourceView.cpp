@@ -291,10 +291,10 @@ void SourceView::open() {
         explain(name, s, "Change link…");
     } else if (!there) {
         about_ = "The file is missing";
-        readOnly_ = "The file is missing. Change link… names another one";
+        readOnly_ = QString("The file is missing. ") + (now->preset ? "Setup" : "Change link…") + " names another one";
     } else {
         const QByteArray data = f.readAll();
-        const Listing l = now->kind == Step::Assembly ? Listing::assembly(data) : Listing::read(data);
+        const Listing l = now->preset ? Listing::preset(data) : now->kind == Step::Assembly ? Listing::assembly(data) : Listing::read(data);
         about_ = text::size(data.size()) + ", " + text::count(l.lines.size(), "line", "lines") + (l.utf8 ? "" : ", not UTF-8");
         readOnly_ = l.utf8 ? "" : "Only a UTF-8 file can be edited here";
         edit_->show(l);

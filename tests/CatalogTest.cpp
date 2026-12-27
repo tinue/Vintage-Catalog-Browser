@@ -435,6 +435,15 @@ private slots:
         QVERIFY(preset::header(Fixture::code("ffff00")).there);
         QVERIFY(!preset::header("code").there);
     }
+    void readsAPreset() {
+        const Listing l = Listing::preset("# One\nname: \"a # b\"  # c\n- type: PRINT #1\n- a#b it's\n");
+        QCOMPARE(l.lines.size(), 4);
+        QCOMPARE(l.lines[1].number, "2");
+        QCOMPARE(l.lines[0].parts.size(), 1);
+        QCOMPARE(l.lines[1].parts[0].start, 15);
+        QCOMPARE(l.lines[2].parts[0].start, 14);   // YAML takes this for a remark too
+        QVERIFY(l.lines[3].parts.isEmpty());
+    }
     void typesOfPrograms() {
         const auto only = [](const QByteArray& load) {
             Catalog one;
