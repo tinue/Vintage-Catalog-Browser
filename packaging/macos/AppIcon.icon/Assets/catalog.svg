@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- A pocket computer in front of a card index, one card pulled up -->
+  <path d="M212 520 V252 a28 28 0 0 1 28 -28 H256 V152 a28 28 0 0 1 28 -28 H488 a28 28 0 0 1 28 28 V224 H784 a28 28 0 0 1 28 28 V520 Z" fill="#d9673a"/>
+  <path d="M180 560 V368 a28 28 0 0 1 28 -28 H556 V304 a28 28 0 0 1 28 -28 H760 a28 28 0 0 1 28 28 V340 H816 a28 28 0 0 1 28 28 V560 Z" fill="#e6e9eb"/>
+  <path d="M148 600 V462 a28 28 0 0 1 28 -28 H848 a28 28 0 0 1 28 28 V600 Z" fill="#8a9197"/>
+  <g transform="translate(0 348)">
+    <rect x="112" y="152" width="800" height="400" rx="40" fill="#c9ced2"/>
+    <rect x="112" y="152" width="800" height="400" rx="40" fill="none" stroke="#f2f4f5" stroke-width="10"/>
+    <rect x="156" y="196" width="712" height="150" rx="16" fill="#3b332b"/>
+    <rect x="180" y="218" width="664" height="106" rx="6" fill="#b9c4a2"/>
+    <g fill="#2c2720">
+      <rect x="208" y="234" width="18" height="18"/><rect x="244" y="234" width="250" height="18"/>
+      <rect x="180" y="258" width="664" height="28"/>
+      <rect x="208" y="292" width="18" height="18"/><rect x="244" y="292" width="180" height="18"/>
+    </g>
+    <g fill="#b9c4a2"><rect x="208" y="263" width="18" height="18"/><rect x="244" y="263" width="330" height="18"/></g>
+    <g fill="#3b332b">
+      <rect x="156" y="378" width="64" height="48" rx="10"/><rect x="240" y="378" width="64" height="48" rx="10"/><rect x="324" y="378" width="64" height="48" rx="10"/><rect x="408" y="378" width="64" height="48" rx="10"/><rect x="492" y="378" width="64" height="48" rx="10"/>
+      <rect x="156" y="450" width="64" height="48" rx="10"/><rect x="240" y="450" width="64" height="48" rx="10"/><rect x="324" y="450" width="64" height="48" rx="10"/><rect x="408" y="450" width="64" height="48" rx="10"/><rect x="492" y="450" width="64" height="48" rx="10"/>
+      <rect x="612" y="378" width="72" height="48" rx="10"/><rect x="704" y="378" width="72" height="48" rx="10"/>
+      <rect x="612" y="450" width="72" height="48" rx="10"/><rect x="704" y="450" width="72" height="48" rx="10"/><rect x="796" y="450" width="72" height="48" rx="10"/>
+    </g>
+    <rect x="796" y="378" width="72" height="48" rx="10" fill="#d9673a"/>
+  </g>
+</svg>

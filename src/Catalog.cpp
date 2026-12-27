@@ -1,0 +1,372 @@
+#include "Catalog.hpp"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QSet>
+#include <algorithm>
+
+#include "../vendor/Yaml.hpp"
+
+using calcu::formats::YamlNode;
+
+bool Hardware::bare() const { return phrases().isEmpty() && other.isEmpty(); }
+
+QStringList Hardware::phrases() const {
+    QStringList s;
+    if (ram) s += QString("%1 KB RAM in total").arg(ram);
+    if (slot1Ram) s += QString("%1 KB RAM in slot 1").arg(slot1Ram);
+    if (slot2Ram) s += QString("%1 KB RAM in slot 2").arg(slot2Ram);
+    if (!slot1.isEmpty()) s += slot1.join(" or ") + " in slot 1";
+    if (!slot2.isEmpty()) s += slot2.join(" or ") + " in slot 2";
+    for (const QStringList& l : {printer, interface, diskDrive})
+        if (!l.isEmpty()) s += l.join(" or ");
+    return s;
+}
+
+QList<int> Program::variantsFor(const QString& machine) const {
+    QList<int> all, fitting;
+    for (int i = 0; i < variants.size(); ++i) {
+        all += i;
+        if (machine.isEmpty() || variants[i].runsOn(machine)) fitting += i;
+    }
+    return fitting.isEmpty() ? all : fitting;
+}
+
+QList<Picture> Program::pictures(const Variant& v) const { return v.screenshots + screenshots + v.outputs + outputs; }
+
+QList<Document> Program::papers(const Variant& v) const { return v.documents + documents; }
+
+QStringList Program::instructionsOf(const Variant& v) const {
+    QStringList s{v.instructions, instructions};
+    s.removeAll(QString());
+    s.removeDuplicates();
+    return s;
+}
+
+namespace {
+
+struct Refused {
+    int line;
+    QString why;
+};
+
+int lineOf(const YamlNode& n) { return n.keyLine ? n.keyLine : n.line; }
+
+[[noreturn]] void refuse(const YamlNode& n, const QString& why) { throw Refused{lineOf(n), why}; }
+
+// The keys of one mapping. Each is asked for once; what nobody asked for is unknown.
+class Keys {
+public:
+    Keys(const YamlNode& node, const QString& what) : node_(node), what_(what) {
+        if (!node.isMap()) refuse(node, what + ": keys and values are expected");
+    }
+    const YamlNode* find(const char* key) {
+        known_.insert(QString::fromLatin1(key));
+        return node_.find(key);
+    }
+    const YamlNode& need(const char* key) {
+        const YamlNode* n = find(key);
+        if (!n) refuse(node_, QString("%1: \"%2\" is missing").arg(what_, key));
+        return *n;
+    }
+    QString text(const char* key) {
+        const YamlNode* n = find(key);
+        return n ? string(*n, key) : QString();
+    }
+    QString needText(const char* key) { return string(need(key), key); }
+    QStringList list(const char* key) {
+        QStringList s;
+        if (const YamlNode* n = find(key)) {
+            if (!n->isSeq() || n->seq.empty()) refuse(*n, QString("\"%1\" is not a list").arg(key));
+            for (const YamlNode& i : n->seq) s += string(i, key);
+        }
+        return s;
+    }
+    std::optional<qint64> number(const char* key) {
+        const YamlNode* n = find(key);
+        if (!n) return {};
+        return integer(*n, key);
+    }
+    static qint64 integer(const YamlNode& n, const QString& key) {
+        long v = 0;
+        std::string error;
+        if (!n.asInt(&v, &error) || v < 0) refuse(n, QString("\"%1\" is not a number").arg(key));
+        return v;
+    }
+    static QString string(const YamlNode& n, const QString& key) {
+        std::string s, error;
+        if (!n.asString(&s, &error) || s.empty()) refuse(n, QString("\"%1\" has no text").arg(key));
+        return QString::fromStdString(s);
+    }
+    void done() const {
+        for (const auto& [key, value] : node_.map)
+            if (!known_.contains(QString::fromStdString(key)))
+                refuse(value, QString("%1: unknown key \"%2\"").arg(what_, QString::fromStdString(key)));
+    }
+
+private:
+    const YamlNode& node_;
+    QString what_;
+    QSet<QString> known_;
+};
+
+QList<Picture> pictures(Keys& k, const char* key) {
+    QList<Picture> all;
+    if (const YamlNode* n = k.find(key)) {
+        if (!n->isSeq()) refuse(*n, QString("\"%1\" is not a list").arg(key));
+        for (const YamlNode& i : n->seq) {
+            Keys p(i, key);
+            all.append({p.needText("file"), p.needText("caption")});
+            p.done();
+        }
+    }
+    return all;
+}
+
+QList<Document> documents(Keys& k) {
+    static const QStringList allowed{"pdf", "md", "txt", "png", "jpg", "jpeg"};   // §6.1
+    QList<Document> all;
+    if (const YamlNode* n = k.find("documents")) {
+        if (!n->isSeq()) refuse(*n, "\"documents\" is not a list");
+        for (const YamlNode& i : n->seq) {
+            Keys d(i, "documents");
+            Document doc{d.needText("file"), d.needText("title"), d.list("language")};
+            d.done();
+            if (!allowed.contains(QFileInfo(doc.file).suffix().toLower()))
+                refuse(i, QString("documents: \"%1\" is not a PDF, Markdown, text or picture file").arg(doc.file));
+            all.append(doc);
+        }
+    }
+    return all;
+}
+
+Hardware hardware(const YamlNode& node, const char* what) {
+    Keys k(node, what);
+    Hardware h;
+    if (QLatin1String(what) == QLatin1String("requires")) {
+        k.need("machines");
+        h.machines = k.list("machines");
+    }
+    h.ram = int(k.number("ram").value_or(0));
+    h.slot1Ram = int(k.number("slot-1-ram").value_or(0));
+    h.slot2Ram = int(k.number("slot-2-ram").value_or(0));
+    h.slot1 = k.list("slot-1");
+    h.slot2 = k.list("slot-2");
+    h.printer = k.list("printer");
+    h.interface = k.list("interface");
+    h.diskDrive = k.list("disk-drive");
+    h.other = k.text("other");
+    k.done();
+    return h;
+}
+
+Step step(const YamlNode& node) {
+    static const QList<QPair<const char*, Step::Kind>> kinds{{"basic", Step::Basic}, {"machine-code", Step::MachineCode},
+        {"assembly", Step::Assembly}, {"store", Step::Store}, {"type", Step::Type}, {"note", Step::Note}};
+    Keys k(node, "load");
+    Step s;
+    bool found = false;
+    for (const auto& [key, kind] : kinds)
+        if (!found && node.has(key)) {
+            s.kind = kind;
+            s.text = k.needText(key);
+            found = true;
+        }
+    if (!found) refuse(node, "load: unknown step");
+    const auto address = [&](const char* key) -> std::optional<quint32> {
+        const auto n = k.number(key);
+        if (!n) return {};
+        if (*n > 0xffffff) refuse(*node.find(key), QString("\"%1\" is larger than 0xFFFFFF").arg(key));
+        return quint32(*n);
+    };
+    switch (s.kind) {
+        case Step::MachineCode:
+            k.need("address");
+            s.address = address("address");
+            s.start = address("start");
+            break;
+        case Step::Assembly:
+            s.machine = k.text("machine");
+            s.mem = k.text("mem");
+            s.mem1 = k.text("mem1");
+            s.mem2 = k.text("mem2");
+            if (const YamlNode* d = k.find("defines")) {
+                if (!d->isMap()) refuse(*d, "\"defines\" has no names");
+                for (const auto& [name, value] : d->map)
+                    s.defines.append({QString::fromStdString(name), Keys::integer(value, "defines")});
+            }
+            break;
+        case Step::Store: s.as = k.needText("as"); break;
+        case Step::Type:
+            s.mode = k.needText("mode");
+            if (s.mode != "run" && s.mode != "pro") refuse(*node.find("mode"), "\"mode\" is run or pro");
+            break;
+        default: break;
+    }
+    k.done();
+    return s;
+}
+
+QList<Step> steps(Keys& k) {
+    const YamlNode& n = k.need("load");
+    if (!n.isSeq() || n.seq.empty()) refuse(n, "\"load\" is not a list of steps");
+    QList<Step> all;
+    for (const YamlNode& i : n.seq) all.append(step(i));
+    return all;
+}
+
+// The keys a variant replaces as a whole.
+void replaceable(Keys& k, Variant& v) {
+    if (const QStringList l = k.list("authors"); !l.isEmpty()) v.authors = l;
+    if (const QStringList l = k.list("language"); !l.isEmpty()) v.language = l;
+    if (const QString s = k.text("source"); !s.isEmpty()) v.source = s;
+    if (const QString s = k.text("rights"); !s.isEmpty()) v.rights = s;
+    if (const YamlNode* n = k.find("requires")) v.needs = hardware(*n, "requires");
+    if (const YamlNode* n = k.find("optional")) v.optional = hardware(*n, "optional");
+}
+
+// The keys that belong to what is loaded.
+void loadable(Keys& k, Variant& v) {
+    v.load = steps(k);
+    v.presets = k.list("presets");
+    v.tested = k.list("tested");
+    v.knownProblem = k.text("known-problem");
+}
+
+Program program(const YamlNode& node) {
+    const std::string id = node.isMap() && node.has("id") ? node.find("id")->scalar : "a program";
+    Keys k(node, QString::fromStdString(id));
+    Program p;
+    p.id = k.needText("id");
+    p.name = k.needText("name");
+    p.tagline = k.needText("tagline");
+    p.abstract = k.needText("abstract");
+    p.details = k.text("details");
+    p.screenshots = pictures(k, "screenshots");
+    p.outputs = pictures(k, "outputs");
+    p.instructions = k.text("instructions");
+    p.documents = documents(k);
+    p.category = k.needText("category");
+    Variant common;
+    replaceable(k, common);
+    if (const YamlNode* n = k.find("variants")) {
+        if (!n->isSeq() || n->seq.empty()) refuse(*n, "\"variants\" is not a list");
+        QSet<QString> ids;
+        for (const YamlNode& i : n->seq) {
+            Keys e(i, p.id + ", variant");
+            Variant v = common;
+            v.id = e.needText("id");
+            if (ids.contains(v.id)) refuse(i, QString("%1: the variant \"%2\" is there twice").arg(p.id, v.id));
+            ids.insert(v.id);
+            v.name = e.needText("name");
+            v.tagline = e.text("tagline");
+            v.details = e.text("details");
+            v.screenshots = pictures(e, "screenshots");
+            v.outputs = pictures(e, "outputs");
+            v.instructions = e.text("instructions");
+            v.documents = documents(e);
+            replaceable(e, v);
+            loadable(e, v);
+            e.done();
+            if (v.needs.machines.isEmpty()) refuse(i, QString("%1, %2: \"requires\" is missing").arg(p.id, v.id));
+            p.variants.append(v);
+        }
+    } else {
+        loadable(k, common);
+        if (common.needs.machines.isEmpty()) refuse(node, p.id + ": \"requires\" is missing");
+        p.variants.append(common);
+    }
+    k.done();
+    return p;
+}
+
+Catalog catalog(const YamlNode& root) {
+    // The version before all other keys: a newer file says so.
+    if (!root.isMap() || !root.has("format") || Keys::string(*root.find("format"), "format") != "sharp-program-catalog")
+        throw Refused{0, "This is not a program catalog (format: sharp-program-catalog)."};
+    std::string error;
+    if (!calcu::formats::requireFormatVersion(root, 1, "catalog", &error)) {
+        const YamlNode* n = root.find("format-version");
+        throw Refused{n ? n->line : 0, QString::fromStdString(error)};
+    }
+    Keys k(root, "The catalog");
+    k.find("format");
+    k.find("format-version");
+    Catalog c;
+    c.name = k.needText("catalog-name");
+    c.description = k.text("description");
+    if (const YamlNode* n = k.find("categories")) {
+        if (!n->isMap()) refuse(*n, "\"categories\" has no headings");
+        for (const auto& [id, heading] : n->map)
+            c.categories.append({QString::fromStdString(id), Keys::string(heading, QString::fromStdString(id))});
+    }
+    const YamlNode& programs = k.need("programs");
+    if (!programs.isSeq()) refuse(programs, "\"programs\" is not a list");
+    QSet<QString> ids;
+    for (const YamlNode& i : programs.seq) {
+        Program p = program(i);
+        if (ids.contains(p.id)) refuse(i, QString("The program \"%1\" is there twice").arg(p.id));
+        ids.insert(p.id);
+        if (c.heading(p.category).isEmpty())
+            refuse(*i.find("category"), QString("%1: the category \"%2\" is not in \"categories\"").arg(p.id, p.category));
+        c.programs.append(p);
+    }
+    k.done();
+    return c;
+}
+
+}  // namespace
+
+bool Catalog::read(const QString& file, Catalog* out, QString* error) {
+    QFile f(file);
+    if (!f.open(QIODevice::ReadOnly)) {
+        *error = f.errorString();
+        return false;
+    }
+    return parse(f.readAll(), file, out, error);
+}
+
+bool Catalog::parse(const QByteArray& text, const QString& file, Catalog* out, QString* error) {
+    YamlNode root;
+    std::string why;
+    if (!calcu::formats::parseYaml(text.toStdString(), &root, &why)) {
+        *error = QString::fromStdString(why);
+        return false;
+    }
+    try {
+        Catalog c = catalog(root);
+        c.file = QDir::cleanPath(QFileInfo(file).absoluteFilePath());
+        *out = std::move(c);
+        return true;
+    } catch (const Refused& r) {
+        *error = r.line ? QString("line %1: %2").arg(r.line).arg(r.why) : r.why;
+        return false;
+    }
+}
+
+QString Catalog::path(const QString& named) const {
+    if (named.startsWith("~/")) return QDir::cleanPath(QDir::homePath() + named.mid(1));
+    return QDir::cleanPath(QFileInfo(file).dir().absoluteFilePath(named));
+}
+
+const Program* Catalog::find(const QString& id) const {
+    for (const Program& p : programs)
+        if (p.id == id) return &p;
+    return nullptr;
+}
+
+QStringList Catalog::machines() const {
+    QStringList all;
+    for (const Program& p : programs)
+        for (const Variant& v : p.variants) all += v.needs.machines;
+    all.removeDuplicates();
+    all.sort();
+    return all;
+}
+
+QString Catalog::heading(const QString& category) const {
+    for (const Category& c : categories)
+        if (c.id == category) return c.heading;
+    return {};
+}

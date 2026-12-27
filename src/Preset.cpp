@@ -1,0 +1,295 @@
+#include "Preset.hpp"
+
+#include <QFile>
+#include <QFileInfo>
+#include <cmath>
+
+#include "Paths.hpp"
+
+namespace preset {
+
+namespace {
+
+enum class Family { Lh5801, Pc1600, Sc61860 };
+
+struct Module {
+    const char* name;
+    int kb;
+};
+
+// What Calc-U-1600 emulates (its products/calc-u-1600/models.json), and how a machine stands after a cold boot.
+struct Model {
+    const char* name;
+    const char* extension;
+    const char* group;   // machines with the same firmware share presets
+    Family family;
+    double ram;          // KB built in
+    const char* answer;  // the key that answers the ROM's question, or nullptr
+    const char* mode;    // "run", "pro" or, on a calculator, "cal"
+    const char* toggle;  // the key from CAL to RUN and between RUN and PRO; nullptr: `run` and `pro`
+    int cards;           // slots for RAM cards
+    bool needsCard;
+    bool diskDrive;      // CE-140F
+};
+
+const Model models[] = {
+    {"PC-1500", "pc1500", "PC-1500", Family::Lh5801, 3.5, nullptr, "pro", "mode", 0, false, false},
+    {"PC-1500A", "pc1500a", "PC-1500", Family::Lh5801, 8.5, nullptr, "pro", "mode", 0, false, false},
+    {"PC-1500D", "pc1500d", "PC-1500", Family::Lh5801, 3.5, nullptr, "pro", "mode", 0, false, false},
+    {"PC-1501", "pc1501", "PC-1500", Family::Lh5801, 8.5, nullptr, "pro", "mode", 0, false, false},
+    {"PC-1600", "pc1600", "PC-1600", Family::Pc1600, 16, nullptr, "run", "mode", 0, false, false},
+    {"PC-1403H", "pc1403h", "PC-1403", Family::Sc61860, 32, "enter", "cal", "basic", 0, false, true},
+    {"PC-1403", "pc1403", "PC-1403", Family::Sc61860, 8, "enter", "cal", "basic", 0, false, true},
+    {"PC-1401", "pc1401", "PC-1401", Family::Sc61860, 4, nullptr, "cal", "basic", 0, false, false},
+    {"PC-1402", "pc1402", "PC-1401", Family::Sc61860, 10, nullptr, "cal", "basic", 0, false, false},
+    {"PC-1421", "pc1421", "PC-1421", Family::Sc61860, 4, nullptr, "cal", "basic", 0, false, false},
+    {"PC-1261", "pc1261", "PC-1261", Family::Sc61860, 10, nullptr, "run", nullptr, 0, false, false},
+    {"PC-1350", "pc1350", "PC-1350", Family::Sc61860, 4, nullptr, "run", "mode", 1, false, false},
+    {"PC-1350J", "pc1350j", "PC-1350", Family::Sc61860, 4, nullptr, "run", "mode", 1, false, false},
+    {"PC-1360", "pc1360", "PC-1360", Family::Sc61860, 0, "y", "run", "mode", 2, true, true},
+    {"PC-1460", "pc1460", "PC-1460", Family::Sc61860, 0, "y", "cal", "basic", 1, true, true},
+    {"PC-1475", "pc1475", "PC-1475", Family::Sc61860, 0, "y", "run", "basic", 2, true, true},
+};
+
+const Module slot1Modules[] = {{"CE-151", 4}, {"CE-155", 8}, {"CE-161", 16}, {"CE-163F", 32}, {"CE-1638", 32}, {"CE-1600M", 32}};
+const Module slot2Modules[] = {{"CE-161", 16}, {"CE-1600M", 32}, {"CE-1601M", 64}};
+
+const Model* modelNamed(const QString& name) {
+    for (const Model& m : models)
+        if (name == QLatin1String(m.name)) return &m;
+    return nullptr;
+}
+
+struct Refused {
+    QString why;
+};
+
+// The hardware of the preset's header.
+class Build {
+public:
+    Build(const Model& m, const Hardware& h) : m_(m), h_(h) {
+        peripherals();
+        if (m.family == Family::Sc61860) cards();
+        else modules();
+    }
+    QByteArray lines() const {
+        QByteArray s;
+        for (const auto& [key, value] : std::initializer_list<QPair<const char*, QString>>{
+                 {"printer", printer_}, {"interface", interface_}, {"disk-drive", drive_}})
+            if (!value.isEmpty()) s += QByteArray(key) + ": " + value.toUtf8() + '\n';
+        for (int i = 0; i < 2; ++i)
+            if (!slot_[i].isEmpty()) s += "slot-" + QByteArray::number(i + 1) + ": { name: " + slot_[i].toUtf8() + " }\n";
+        return s;
+    }
+
+private:
+    // The first of the named ones that the emulator has for this machine.
+    QString choose(const QStringList& named, const QStringList& has) const {
+        for (const QString& n : named)
+            if (has.contains(n)) return n;
+        throw Refused{QString("Calc-U-1600 has no %1 for the %2.").arg(named.join(" or "), m_.name)};
+    }
+    void peripherals() {
+        const bool sc = m_.family == Family::Sc61860, pc1600 = m_.family == Family::Pc1600;
+        if (!h_.printer.isEmpty())
+            printer_ = choose(h_.printer, sc ? QStringList{"CE-126P"} : pc1600 ? QStringList{"CE-150", "CE-1600P"} : QStringList{"CE-150"});
+        if (!h_.interface.isEmpty()) interface_ = choose(h_.interface, sc ? QStringList{} : QStringList{"CE-158"});
+        if (!h_.diskDrive.isEmpty()) {
+            const QString d = choose(h_.diskDrive, pc1600 ? QStringList{"CE-1600F"} : m_.diskDrive ? QStringList{"CE-140F"} : QStringList{});
+            if (sc) drive_ = d;
+            else if (printer_.isEmpty() || h_.printer.contains("CE-1600P")) printer_ = "CE-1600P";   // it carries the drive
+            else throw Refused{"The CE-1600F needs the CE-1600P, not the " + printer_ + "."};
+        }
+        if (!interface_.isEmpty() && printer_ == "CE-1600P") throw Refused{"Calc-U-1600 can't connect the CE-158 and the CE-1600P together."};
+    }
+    template <size_t N> static int size(const Module (&all)[N], const QString& name) {
+        for (const Module& x : all)
+            if (name == QLatin1String(x.name)) return x.kb;
+        return 0;
+    }
+    template <size_t N> static QStringList names(const Module (&all)[N]) {
+        QStringList s;
+        for (const Module& x : all) s += x.name;
+        return s;
+    }
+    void modules() {
+        const bool pc1600 = m_.family == Family::Pc1600;
+        if (!h_.slot1.isEmpty()) {
+            QStringList has = names(slot1Modules);
+            if (!pc1600) has.removeAll("CE-1600M");
+            slot_[0] = choose(h_.slot1, has);
+        }
+        if (!h_.slot2.isEmpty()) slot_[1] = choose(h_.slot2, pc1600 ? names(slot2Modules) : QStringList{});
+        if (h_.slot1Ram && size(slot1Modules, slot_[0]) < h_.slot1Ram) {
+            if (!slot_[0].isEmpty()) throw Refused{QString("The %1 has less than %2 KB.").arg(slot_[0]).arg(h_.slot1Ram)};
+            slot_[0] = smallest(h_.slot1Ram);
+        }
+        if (h_.slot2Ram && size(slot2Modules, slot_[1]) < h_.slot2Ram) {
+            if (!slot_[1].isEmpty()) throw Refused{QString("The %1 has less than %2 KB.").arg(slot_[1]).arg(h_.slot2Ram)};
+            slot_[1] = !pc1600 ? none(h_.slot2Ram) : h_.slot2Ram <= 32 ? "CE-1600M" : h_.slot2Ram <= 64 ? "CE-1601M" : none(h_.slot2Ram);
+        }
+        const auto missing = [&] { return h_.ram - m_.ram - size(slot1Modules, slot_[0]) - size(slot2Modules, slot_[1]); };
+        if (missing() > 0 && slot_[0].isEmpty()) slot_[0] = pc1600 ? "CE-1600M" : smallest(missing());
+        if (missing() > 0 && slot_[1].isEmpty() && pc1600) slot_[1] = missing() <= 32 ? "CE-1600M" : "CE-1601M";
+        if (missing() > 0) none(h_.ram);
+    }
+    QString smallest(double kb) const {
+        if (m_.family == Family::Pc1600) return kb <= 32 ? "CE-1600M" : none(kb);
+        for (const Module& x : slot1Modules)
+            if (x.kb >= kb && qstrcmp(x.name, "CE-1600M") != 0) return x.name;
+        return none(kb);
+    }
+    [[noreturn]] QString none(double kb) const {
+        throw Refused{QString("Calc-U-1600 has no module with %1 KB for the %2.").arg(kb).arg(m_.name)};
+    }
+    void cards() {
+        if (!h_.slot1.isEmpty() || !h_.slot2.isEmpty()) choose(h_.slot1 + h_.slot2, {});
+        const int sizes[] = {2, 4, 8, 16, 32};
+        const int wanted[] = {qMax(h_.slot1Ram, int(std::ceil(h_.ram - m_.ram))), h_.slot2Ram};
+        for (int i = 0; i < 2; ++i) {
+            int card = i == 0 && m_.needsCard ? 32 : 0;   // the machine doesn't start without one
+            if (wanted[i] > card) {
+                for (int s : sizes)
+                    if (s >= wanted[i] && !(m_.ram == 4 && (s < 8 || s > 16)) && (card = s)) break;   // the PC-1350 takes 8 and 16 KB
+                if (card < wanted[i] || i >= m_.cards) none(wanted[i]);
+            }
+            if (card) slot_[i] = QString("RAM card %1 KB").arg(card);
+        }
+    }
+
+    const Model& m_;
+    const Hardware& h_;
+    QString printer_, interface_, drive_, slot_[2];
+};
+
+// The sections, in the order of the steps.
+class Script {
+public:
+    Script(const Catalog& c, const Model& m) : catalog_(c), m_(m), mode_(m.mode) {
+        if (m.answer) keys("- key: " + QByteArray(m.answer));
+        if (m.family == Family::Lh5801) keys("- type: NEW0");   // the first one
+    }
+    void add(const Step& s) {
+        switch (s.kind) {
+            case Step::Note: throw Refused{"This program needs a step by hand, which can't be launched."};
+            case Step::Store: throw Refused{"Calc-U-1600 can't put a file on a drive when it starts a program."};
+            case Step::Type: type(s.text, s.mode); break;
+            case Step::Basic: program(s); break;
+            case Step::Assembly:
+                mode("run");   // its .entry starts it
+                program(s);
+                break;
+            case Step::MachineCode: code(s); break;
+        }
+    }
+    const QByteArray& text() const { return text_; }
+
+private:
+    void keys(const QByteArray& line) {
+        if (!inKeys_) text_ += "\nkeys:\n";
+        inKeys_ = true;
+        text_ += "  " + line + '\n';
+    }
+    void mode(const QString& wanted) {
+        if (mode_ == wanted) return;
+        if (!m_.toggle) keys("- key: " + wanted.toUtf8());
+        else {
+            keys("- key: " + QByteArray(m_.toggle));
+            if (mode_ == "cal" && wanted == "pro") keys("- key: " + QByteArray(m_.toggle));   // by way of RUN
+        }
+        mode_ = wanted;
+    }
+    void type(const QString& line, const QString& in) {
+        if (line.contains("{{")) throw Refused{"A preset can't type \"{{\"."};
+        mode(in);
+        keys("- type: " + line.toUtf8());
+    }
+    QByteArray file(const Step& s) const {
+        const QString path = catalog_.path(s.text);
+        if (!QFileInfo(path).isFile()) throw Refused{QString("The file %1 is missing.").arg(paths::name(path))};
+        const char quote = path.contains('"') ? '\'' : '"';   // no escapes in a preset
+        if (path.contains(quote)) throw Refused{"A preset can't name a path with both kinds of quotes."};
+        return quote + path.toUtf8() + quote;
+    }
+    void program(const Step& s, std::optional<quint32> address = {}) {
+        text_ += "\nprogram:\n  file: " + file(s) + '\n';
+        if (address) text_ += "  address: 0x" + QByteArray::number(*address, 16).toUpper() + '\n';
+        for (const auto& [key, value] : std::initializer_list<QPair<const char*, QString>>{
+                 {"machine", s.machine}, {"mem", s.mem}, {"mem1", s.mem1}, {"mem2", s.mem2}})
+            if (!value.isEmpty()) text_ += QByteArray("  ") + key + ": " + value.toUtf8() + '\n';
+        if (!s.defines.isEmpty()) {
+            QByteArrayList all;
+            for (const auto& [name, value] : s.defines) all += name.toUtf8() + ": " + QByteArray::number(value);
+            text_ += "  defines: { " + all.join(", ") + " }\n";
+        }
+        inKeys_ = false;
+    }
+    void code(const Step& s) {
+        file(s);   // is it there?
+        QFile f(catalog_.path(s.text));
+        const Header h = f.open(QIODevice::ReadOnly) ? header(f.read(32)) : Header{};
+        if (h.starts) mode("run");
+        if (h.there) return started(s, h);
+        if (*s.address > 0xffff) throw Refused{"A preset can't load code without a header into another bank."};
+        program(s, s.address);
+        if (s.start) type(call(*s.start), "run");
+    }
+    void started(const Step& s, const Header& h) {
+        program(s);   // the header has the address, with its bank
+        if (s.start && !h.starts) type(call(*s.start), "run");
+    }
+    static QString call(quint32 start) {
+        const QString at = '&' + QString::number(start & 0xffff, 16).toUpper();
+        return start > 0xffff ? QString("CALL #%1,%2").arg(start >> 16).arg(at) : "CALL " + at;
+    }
+
+    const Catalog& catalog_;
+    const Model& m_;
+    QString mode_;
+    QByteArray text_;
+    bool inKeys_ = false;
+};
+
+}  // namespace
+
+Header header(const QByteArray& f) {
+    const auto at = [&](int i) { return quint32(quint8(f[i])); };
+    if (f.size() >= 16 && f.startsWith(QByteArray::fromHex("ff100000")) && at(15) == 0x0f) {   // PC-1600
+        const quint32 start = at(11) | at(12) << 8 | at(13) << 16;
+        return {true, start != 0 && (start & 0xffff) != 0xffff};
+    }
+    if (f.size() >= 27 && at(0) == 1 && f.mid(2, 3) == "COM") {   // CE-158
+        const quint32 start = at(25) << 8 | at(26);
+        return {true, start != 0 && start != 0xffff};
+    }
+    return {};
+}
+
+Launch plan(const Catalog& c, const Program& p, const Variant& v, const QString& machine) {
+    Launch l;
+    const Model* m = modelNamed(machine);
+    if (!m) {
+        l.refusal = QString("Calc-U-1600 does not emulate the %1.").arg(machine);
+        return l;
+    }
+    for (const QString& named : v.presets)
+        for (const Model& other : models)
+            if (qstrcmp(other.group, m->group) == 0 && named.endsWith(QString('.') + other.extension, Qt::CaseInsensitive)) {
+                l.file = c.path(named);
+                if (!QFileInfo(l.file).isFile()) l.refusal = QString("The preset %1 is missing.").arg(paths::name(named));
+                return l;
+            }
+    try {
+        const Build build(*m, v.needs);
+        Script script(c, *m);
+        for (const Step& s : v.load) script.add(s);
+        l.text = "# Made by Sharp Catalog Browser from the catalog's load steps.\nformat-version: 2\nmodel: " + QByteArray(m->name) + '\n' +
+                 build.lines() + script.text();
+        l.name = p.id + (v.id.isEmpty() ? QString() : '-' + v.id) + '.' + m->extension;
+    } catch (const Refused& r) {
+        l.refusal = r.why;
+    }
+    return l;
+}
+
+}  // namespace preset

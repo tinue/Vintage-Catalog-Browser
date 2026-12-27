@@ -1,0 +1,75 @@
+#pragma once
+
+#include <QMainWindow>
+
+#include "Catalog.hpp"
+#include "Filter.hpp"
+
+class DetailPanel;
+class Dot;
+class Emulator;
+class FilterPanel;
+class Panel;
+class ProgramList;
+class ProgramModel;
+class QLabel;
+class QLineEdit;
+class QPushButton;
+class QStackedWidget;
+
+class MainWindow : public QMainWindow {
+    Q_OBJECT
+public:
+    explicit MainWindow(Emulator* emulator, QWidget* parent = nullptr);   // takes it over
+    // What was open the last time.
+    void restore();
+    // On failure the open catalog stays, and the reason is given.
+    bool open(const QString& file, QString* error);
+    void openOrTell(const QString& file);
+
+    const Catalog& catalog() const { return catalog_; }
+    const Filter& filter() const { return filter_; }
+    void setFilter(const Filter& f);
+    void select(const QString& id);
+    void setWall(bool on);
+    bool reading() const { return reading_; }
+    DetailPanel* detail() const { return detail_; }
+    ProgramModel* programs() const { return model_; }
+
+    static constexpr int kReaderWidth = 470;
+
+protected:
+    void closeEvent(QCloseEvent* e) override;
+    void changeEvent(QEvent* e) override;
+
+private:
+    void buildMenu();
+    void choose();
+    void showRecent();
+    void showPrograms();
+    void showEmulator();
+    void launch();
+    void setReading(bool on);
+
+    Emulator* emulator_;
+    Catalog catalog_;
+    Filter filter_;
+    QString selected_;
+    bool wall_ = false, reading_ = false;
+    QByteArray browsing_;   // the window's place before it became the reader
+
+    QMenu* recent_;
+    QAction* reload_;
+    QStackedWidget* pages_;
+    QWidget* band_;
+    QLineEdit* search_;
+    QPushButton *asList_, *asWall_;
+    QLabel *title_, *none_, *rest_, *file_, *state_;
+    FilterPanel* filterPanel_;
+    Panel *listPanel_, *wallPanel_;
+    ProgramModel *model_, *wallModel_;
+    ProgramList *list_, *wallView_;
+    QWidget* noneBox_;
+    DetailPanel* detail_ = nullptr;
+    Dot* dot_;
+};
