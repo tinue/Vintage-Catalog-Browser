@@ -1,11 +1,15 @@
 // What needs no window: the catalog, the filter, listings, paths and presets.
+#include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QJsonValue>
+#include <QRegularExpression>
 
 #include "CatalogFile.hpp"
 #include "Edits.hpp"
 #include "Filter.hpp"
 #include "Fixture.hpp"
+#include "Format.hpp"
 #include "Listing.hpp"
 #include "Marks.hpp"
 #include "Paths.hpp"
@@ -333,19 +337,52 @@ private slots:
         QVERIFY(!edits::address("RUN"));
         QCOMPARE(edits::shown(*edits::defines("A=1, B = 0x10")), "A=1, B=16");
         QVERIFY(!edits::defines("A"));
-        QCOMPARE(edits::kindOf("x/A.ASM"), Step::Assembly);
-        QCOMPARE(edits::kindOf("a.bbin"), Step::Basic);
-        QVERIFY(!edits::kindOf("a.pdf"));
-        QVERIFY(edits::isUrl("https://example.org") && !edits::isUrl("https://"));
+        QCOMPARE(format::kindOf("x/A.ASM"), Step::Assembly);
+        QCOMPARE(format::kindOf("a.bbin"), Step::Basic);
+        QVERIFY(!format::kindOf("a.pdf"));
+        QVERIFY(format::isUrl("https://example.org") && !format::isUrl("https://"));
         QCOMPARE(c.path(c.named(fx.at("x/y.md"))), c.path("x/y.md"));
         QVERIFY(edits::writable("PRINT \"it's\"") && edits::writable("../x  y.bas"));
         QVERIFY(!edits::writable("\"it's\": 1") && !edits::writable("a\nb") && !edits::writable(""));
     }
-    void machinesAsInTheSchema() {
+    void formatAsInTheSchema() {
         QFile f(SCHEMA);
         QVERIFY(f.open(QIODevice::ReadOnly));
-        const auto defs = QJsonDocument::fromJson(f.readAll())["$defs"];
-        QCOMPARE(edits::kMachines, defs["machines"]["items"]["enum"].toVariant().toStringList());
+        const QJsonValue defs = QJsonDocument::fromJson(f.readAll())["$defs"];
+        const auto sorted = [](QStringList l) {
+            l.removeDuplicates();
+            l.sort();
+            return l;
+        };
+        const auto names = [](const auto& l) { return QStringList(std::begin(l), std::end(l)); };
+        const auto keys = [](const QJsonValue& v) { return v["properties"].toObject().keys(); };
+        const auto values = [](const QJsonValue& v) { return v["enum"].toVariant().toStringList(); };
+        QCOMPARE(format::kMachines, values(defs["machines"]["items"]));
+        const QStringList program = keys(defs["program"]), variant = keys(defs["program"]["properties"]["variants"]["items"]);
+        QStringList entry, hardware;
+        for (const QByteArray& k : format::kEntry) entry += k;
+        QCOMPARE(sorted(entry), sorted(program + variant));
+        for (const char* k : format::kReplaced) QVERIFY2(program.contains(k) && variant.contains(k), k);
+        for (const auto& k : format::kHardware) hardware += k.key;
+        QCOMPARE(sorted(hardware), sorted(keys(defs["requires"]) + keys(defs["hardware"])));
+        // Each step by its first key
+        QStringList steps;
+        for (const QJsonValue& s : defs["load"]["items"]["oneOf"].toArray()) {
+            steps += s["required"][0].toString();
+            if (s["properties"].toObject().contains("mode")) QCOMPARE(names(format::kModes), values(s["properties"]["mode"]));
+            if (s["properties"].toObject().contains("as"))
+                for (const QString name : {"S2:DW.CFG", "X:A", "S4:A", "X:", "Y:a/b", "A"})
+                    QCOMPARE(format::isOnDrive(name), QRegularExpression(s["properties"]["as"]["pattern"].toString()).match(name).hasMatch());
+        }
+        QCOMPARE(names(format::kSteps), steps);
+        QCOMPARE(sorted(names(format::kParts) << "note"), keys(defs["work"]));
+        QCOMPARE(names(format::kStates), values(defs["state"]));
+        QCOMPARE(names(format::kTested), values(defs["tested"]["items"]));
+        QCOMPARE(format::kTagline, defs["tagline"]["maxLength"].toInt());
+        const QJsonValue document = defs["documents"]["items"]["properties"];
+        const QRegularExpression paper(document["file"]["pattern"].toString()), url(document["url"]["pattern"].toString());
+        for (const QString& s : format::kPapers + QStringList{"PDF", "doc", "gif"}) QCOMPARE(format::isPaper("a." + s), paper.match("a." + s).hasMatch());
+        for (const QString s : {"https://a.b", "HTTP://a.b/c", "https://a", "ftp://a.b", "https://a.b c"}) QCOMPARE(format::isUrl(s), url.match(s).hasMatch());
     }
     void keepsTheBytesOfATextFile() {
         const auto after = [&](const QByteArray& data, const char* from, const char* to) {

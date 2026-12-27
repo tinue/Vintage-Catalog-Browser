@@ -8,8 +8,7 @@
 #include <algorithm>
 #include <climits>
 
-#include "Edits.hpp"
-#include "Marks.hpp"
+#include "Format.hpp"
 #include "Paths.hpp"
 #include "../vendor/Yaml.hpp"
 
@@ -173,8 +172,8 @@ QList<Document> documents(Keys& k) {
             Document doc{d.text("file"), d.text("url"), d.needText("title"), d.list("language")};
             d.done();
             if (doc.file.isEmpty() == doc.url.isEmpty()) refuse(i, "documents: \"file\" or \"url\" is expected");
-            if (!doc.url.isEmpty() && !edits::isUrl(doc.url)) refuse(i, QString("documents: \"%1\" is not a web address").arg(doc.url));
-            if (doc.url.isEmpty() && !edits::isPaper(doc.file))
+            if (!doc.url.isEmpty() && !format::isUrl(doc.url)) refuse(i, QString("documents: \"%1\" is not a web address").arg(doc.url));
+            if (doc.url.isEmpty() && !format::isPaper(doc.file))
                 refuse(i, QString("documents: \"%1\" is not a PDF, Markdown, text or picture file").arg(doc.file));
             all.append(doc);
         }
@@ -182,22 +181,18 @@ QList<Document> documents(Keys& k) {
     return all;
 }
 
+void take(Keys& k, const char* key, int& to) { to = int(k.number(key).value_or(0)); }
+void take(Keys& k, const char* key, QString& to) { to = k.text(key); }
+void take(Keys& k, const char* key, QStringList& to) { to = k.list(key); }
+
 Hardware hardware(const YamlNode& node, const char* what) {
     Keys k(node, what);
     Hardware h;
-    if (QLatin1String(what) == QLatin1String("requires")) {
-        k.need("machines");
-        h.machines = k.list("machines");
-    }
-    h.ram = int(k.number("ram").value_or(0));
-    h.slot1Ram = int(k.number("slot-1-ram").value_or(0));
-    h.slot2Ram = int(k.number("slot-2-ram").value_or(0));
-    h.slot1 = k.list("slot-1");
-    h.slot2 = k.list("slot-2");
-    h.printer = k.list("printer");
-    h.interface = k.list("interface");
-    h.diskDrive = k.list("disk-drive");
-    h.other = k.text("other");
+    const bool needs = QLatin1String(what) == QLatin1String("requires");
+    if (needs) k.need("machines");
+    format::each(h, [&](const char* key, auto& to) {
+        if (needs || qstrcmp(key, "machines") != 0) take(k, key, to);
+    });
     k.done();
     return h;
 }
@@ -205,9 +200,9 @@ Hardware hardware(const YamlNode& node, const char* what) {
 Step step(const YamlNode& node) {
     Keys k(node, "load");
     Step s;
-    const auto* key = std::find_if(std::begin(Step::kKeys), std::end(Step::kKeys), [&](const char* one) { return node.has(one); });
-    if (key == std::end(Step::kKeys)) refuse(node, "load: unknown step");
-    s.kind = Step::Kind(key - Step::kKeys);
+    const auto* key = std::find_if(std::begin(format::kSteps), std::end(format::kSteps), [&](const char* one) { return node.has(one); });
+    if (key == std::end(format::kSteps)) refuse(node, "load: unknown step");
+    s.kind = Step::Kind(key - format::kSteps);
     s.text = k.needText(*key);
     const auto address = [&](const char* key) -> std::optional<quint32> {
         const auto n = k.number(key);
@@ -235,7 +230,7 @@ Step step(const YamlNode& node) {
         case Step::Store: s.as = k.needText("as"); break;
         case Step::Type:
             s.mode = k.needText("mode");
-            if (s.mode != "run" && s.mode != "pro") refuse(*node.find("mode"), "\"mode\" is run or pro");
+            if (std::find(std::begin(format::kModes), std::end(format::kModes), s.mode) == std::end(format::kModes)) refuse(*node.find("mode"), "\"mode\" is run or pro");
             break;
         default: break;
     }
@@ -260,19 +255,21 @@ void replaceable(Keys& k, Variant& v) {
     if (const YamlNode* n = k.find("requires")) v.needs = hardware(*n, "requires");
     if (const YamlNode* n = k.find("optional")) v.optional = hardware(*n, "optional");
     v.own.clear();
-    for (const char* key : {"authors", "language", "source", "rights", "requires", "optional"})
+    for (const char* key : format::kReplaced)
         if (k.find(key)) v.own += key;
 }
 
 Work work(const YamlNode& node) {
     Keys k(node, "work");
     Work w;
-    for (int i = 0; i < Work::kParts; ++i)
-        if (const YamlNode* n = k.find(marks::kParts[i])) {
-            const qsizetype s = marks::kStates.indexOf(Keys::string(*n, marks::kParts[i]));
-            if (s < 0) refuse(*n, QString("\"%1\" is none of %2").arg(marks::kParts[i], marks::kStates.join(", ")));
-            w.parts[i] = Work::State(s + 1);
+    for (int i = 0; i < Work::kParts; ++i) {
+        const char* key = format::kParts[i];
+        if (const YamlNode* n = k.find(key)) {
+            const auto s = format::stateOf(Keys::string(*n, key));
+            if (!s) refuse(*n, QString("\"%1\" is none of %2").arg(key, QStringList(std::begin(format::kStates), std::end(format::kStates)).join(", ")));
+            w.parts[i] = *s;
         }
+    }
     w.note = k.text("note");
     k.done();
     return w;

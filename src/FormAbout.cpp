@@ -13,20 +13,19 @@
 #include <QTimer>
 #include <QUrl>
 
+#include "Format.hpp"
 #include "Paths.hpp"
 #include "Text.hpp"
 #include "TextFile.hpp"
 
 using namespace forms;
 
-static constexpr int kTagline = 80;
-
 namespace {
 
 QString wrongTagline(const QString& s, bool needed) {
     const QString t = edits::line(s);
     return t.isEmpty() ? (needed ? "One line that says what it is." : "")
-           : t.size() > kTagline ? "At most 80 characters."
+           : t.size() > format::kTagline ? QString("At most %1 characters.").arg(format::kTagline)
            : t.endsWith('.')     ? "No full stop at the end."
                                  : "";
 }
@@ -184,7 +183,7 @@ protected:
         }
         ok &= language_->tell(language_->text() == text::languages(edition().language, ", ") ? "" : wrongLanguages(language_->text()));
         const QString from = source_->text().trimmed();
-        ok &= source_->tell(from.isEmpty() || from == edition().source || edits::isUrl(from) ? "" : "A web address, starting with https://");
+        ok &= source_->tell(from.isEmpty() || from == edition().source || format::isUrl(from) ? "" : "A web address, starting with https://");
         for (qsizetype i = 0; i < shots_.size(); ++i) {
             const bool caption = !edits::line(shots_[i].caption).isEmpty();
             setWrong(cards_[i].caption, !caption);
@@ -367,7 +366,7 @@ private:
         g->removeWidget(w);
         put(g, w, 1);
     }
-    void count() { tagline_->setHint(QString("%1 of %2 characters").arg(edits::line(tagline_->text()).size()).arg(kTagline)); }
+    void count() { tagline_->setHint(QString("%1 of %2 characters").arg(edits::line(tagline_->text()).size()).arg(format::kTagline)); }
 
     Field *name_, *tagline_, *abstract_, *details_, *editionName_ = nullptr, *editionTagline_ = nullptr, *editionDetails_ = nullptr;
     Field *authors_, *language_, *source_, *rights_, *problem_;

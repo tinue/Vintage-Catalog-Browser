@@ -53,9 +53,6 @@ QString wrapped(const QString& markdown, int width);
 // Markdown as a value, in lines as long as those of the catalog.
 Value prose(const QString& markdown, bool ofVariant);
 
-// All that a catalog can name (catalog.schema.json).
-extern const QStringList kMachines;
-
 // The seven fields of `requires` and `optional`, without the machines.
 inline const QStringList kHardware{"Memory", "Slot 1", "Slot 2", "Printer", "Interface", "Disk drive", "Other"};
 QStringList fields(const Hardware& h);
@@ -68,9 +65,5 @@ QString hex(std::optional<quint32> address);
 // "A=1, B=0x10". Nothing: it is no such list.
 std::optional<QList<QPair<QString, qint64>>> defines(const QString& typed);
 QString shown(const QList<QPair<QString, qint64>>& defines);
-// How Launch would load such a file.
-std::optional<Step::Kind> kindOf(const QString& file);
-bool isUrl(const QString& s);
-bool isPaper(const QString& file);   // one that `documents` may name
 
 }  // namespace edits

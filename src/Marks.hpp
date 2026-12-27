@@ -8,10 +8,6 @@
 
 namespace marks {
 
-// As the file spells them; the states from Work::Ok on.
-inline constexpr const char* kParts[Work::kParts] = {"launch", "program", "documentation", "pictures"};
-inline const QStringList kStates{"ok", "todo", "fixed", "given-up"};
-
 struct Change {
     enum What { Rating, Launch, State, Note };
     What what = Rating;

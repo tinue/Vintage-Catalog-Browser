@@ -3,13 +3,12 @@
 #include <QComboBox>
 #include <QLineEdit>
 
+#include "Format.hpp"
 #include "Paths.hpp"
 #include "Text.hpp"
 #include "TextFile.hpp"
 
 using namespace forms;
-
-static constexpr auto kPapers = "Documents (*.pdf *.md *.txt *.png *.jpg *.jpeg)";
 
 namespace {
 
@@ -56,7 +55,7 @@ public:
             for (const Paper& p : papers_) {
                 if (p.variant != variant) continue;
                 Document d;
-                (edits::isUrl(p.path.trimmed()) ? d.url : d.file) = p.path.trimmed();
+                (format::isUrl(p.path.trimmed()) ? d.url : d.file) = p.path.trimmed();
                 d.title = edits::line(p.title);
                 d.language = languageCodes(p.language);
                 l += d;
@@ -81,7 +80,7 @@ protected:
             const QString path = p.path.trimmed();
             const bool web = path.contains("://"), title = !p.title.trimmed().isEmpty();
             const QString language = wrongLanguages(p.language);
-            QString why = (web ? edits::isUrl(path) : edits::isPaper(path)) ? (web ? QString() : wrongFile(path, named_.contains(path) ? path : QString()))
+            QString why = (web ? format::isUrl(path) : format::isPaper(path)) ? (web ? QString() : wrongFile(path, named_.contains(path) ? path : QString()))
                                                                             : "A .pdf, .md, .txt, .png or .jpg file, or a web address.";
             setWrong(cards_[i].title, !title);
             setWrong(cards_[i].language, !language.isEmpty());
@@ -155,7 +154,7 @@ private:
                 edited();
             });
             connect(pick, &QPushButton::clicked, this, [this, e = c.path] {
-                if (const QString s = choose(e->text(), kPapers); !s.isEmpty()) e->setText(s);
+                if (const QString s = choose(e->text(), "Documents (*." + format::kPapers.join(" *.") + ')'); !s.isEmpty()) e->setText(s);
             });
             cards_ += c;
             list_->addWidget(box);

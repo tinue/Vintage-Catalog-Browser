@@ -3,6 +3,7 @@
 #include <QLineEdit>
 #include <QRegularExpression>
 
+#include "Format.hpp"
 #include "Paths.hpp"
 #include "Text.hpp"
 #include "TextFile.hpp"
@@ -132,7 +133,7 @@ protected:
 private:
     QString path() const { return path_->text().trimmed(); }
     std::optional<Step::Kind> kindOf() const {
-        return step_ >= 0 && path() == before_ ? std::optional(edition().load[step_].kind) : edits::kindOf(path());
+        return step_ >= 0 && path() == before_ ? std::optional(edition().load[step_].kind) : format::kindOf(path());
     }
     void explain() {
         const auto kind = source_ ? kindOf() : std::nullopt;

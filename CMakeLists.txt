@@ -26,6 +26,7 @@ add_library(catalog STATIC
   src/Catalog.cpp   src/Catalog.hpp    # the file, read
   src/CatalogFile.cpp src/CatalogFile.hpp  # its text and values, read and saved together
   src/Edits.cpp     src/Edits.hpp      # changes, written into the file
+  src/Format.cpp    src/Format.hpp     # the keys and values of a catalog
   src/Filter.cpp    src/Filter.hpp     # which programs are shown
   src/Listing.cpp   src/Listing.hpp    # a BASIC listing
   src/Marks.cpp     src/Marks.hpp      # the owner's marks, and how they are written

@@ -4,10 +4,10 @@
 #include <QComboBox>
 #include <QGridLayout>
 #include <QLineEdit>
-#include <QRegularExpression>
 #include <QResizeEvent>
 #include <QTimer>
 
+#include "Format.hpp"
 #include "Paths.hpp"
 #include "Text.hpp"
 #include "TextFile.hpp"
@@ -262,8 +262,7 @@ private:
         if (d.kind == Step::MachineCode && !edits::address(d.address)) return "Code needs a load address, for example 0x4100.";
         if (d.kind == Step::MachineCode && !d.start.trimmed().isEmpty() && !edits::address(d.start)) return "The start address is not a hex number.";
         if (d.kind == Step::Assembly && !edits::defines(d.defines)) return "Constants look like NAME=1, OTHER=0x20";
-        static const QRegularExpression onDrive("^(S[123]|X|Y):[^:/]+$");
-        if (d.kind == Step::Store && !onDrive.match(d.as.trimmed()).hasMatch()) return "Under which name, for example S2:DW.CFG?";
+        if (d.kind == Step::Store && !format::isOnDrive(d.as.trimmed())) return "Under which name, for example S2:DW.CFG?";
         return {};
     }
 
@@ -291,13 +290,13 @@ private:
         }
         auto* add = choice("Add a machine", 8);
         add->addItem("Add…");
-        for (const QString& m : edits::kMachines)
+        for (const QString& m : format::kMachines)
             if (!machines_.contains(m)) add->addItem(m);
         chips_->addWidget(add);
         connect(add, &QComboBox::activated, this, [this, add](int i) {
             if (!i) return;
             QStringList all;
-            for (const QString& m : edits::kMachines)
+            for (const QString& m : format::kMachines)
                 if (machines_.contains(m) || m == add->itemText(i)) all += m;
             machines_ = all;
             rebuildMachines();
@@ -339,7 +338,7 @@ private:
                     if (s.isEmpty()) return;
                     Draft& d = steps_[i];
                     d.text = s;
-                    if (d.kind != Step::Store) d.kind = edits::kindOf(s).value_or(d.kind);
+                    if (d.kind != Step::Store) d.kind = format::kindOf(s).value_or(d.kind);
                     if (d.kind == Step::MachineCode) fromHeader(place_.catalog->path(s), &d.address, &d.start);
                     rebuildSteps();
                     touched();

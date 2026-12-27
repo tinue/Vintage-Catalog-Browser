@@ -2,7 +2,7 @@
 
 #include <climits>
 
-#include "Edits.hpp"
+#include "Format.hpp"
 
 bool marks::apply(Catalog& catalog, const Change& c) {
     for (Program& p : catalog.programs) {
@@ -37,8 +37,8 @@ static edits::Change written(const Catalog& then, const marks::Change& c) {
                 if (v.id == c.variant) e.value = edits::number(v.launched);
             break;
         case Change::State:
-            e.key = {"work", marks::kParts[c.part]};
-            if (c.state) e.value = edits::text(marks::kStates[c.state - 1]);
+            e.key = {"work", format::kParts[c.part]};
+            e.value = edits::text(format::stateName(c.state));
             break;
         case Change::Note:
             e.key = {"work", "note"};

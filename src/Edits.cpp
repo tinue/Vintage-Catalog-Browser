@@ -1,9 +1,8 @@
 #include "Edits.hpp"
 
-#include <QFileInfo>
 #include <QRegularExpression>
 
-#include "Marks.hpp"
+#include "Format.hpp"
 
 using calcu::formats::YamlNode;
 using Type = YamlNode::Type;
@@ -78,12 +77,13 @@ const YamlNode* owner(const YamlNode& root, const edits::Change& c) {
 
 // The order in which new keys are put into an entry (catalog-format.md).
 const QList<QByteArray>& order(const QStringList& key) {
-    static const QList<QByteArray> entry{"id", "name", "tagline", "abstract", "details", "screenshots", "outputs", "instructions", "documents",
-        "category", "authors", "language", "source", "rights", "requires", "optional", "presets", "rating", "tested", "known-problem", "launched",
-        "work", "load", "variants"};
-    static const QList<QByteArray> work = QList<QByteArray>(std::begin(marks::kParts), std::end(marks::kParts)) << "note";
-    static const QList<QByteArray> hardware{"machines", "ram", "slot-1-ram", "slot-2-ram", "slot-1", "slot-2", "printer", "interface", "disk-drive", "other"};
-    return key.size() == 1 ? entry : key[0] == "work" ? work : hardware;
+    static const QList<QByteArray> work = QList<QByteArray>(std::begin(format::kParts), std::end(format::kParts)) << "note";
+    static const QList<QByteArray> hardware = [] {
+        QList<QByteArray> all;
+        for (const auto& k : format::kHardware) all += k.key;
+        return all;
+    }();
+    return key.size() == 1 ? format::kEntry : key[0] == "work" ? work : hardware;
 }
 
 // Sets a key of a mapping, or takes it away.
@@ -396,19 +396,13 @@ Value list(const QStringList& l) {
     return v;
 }
 
+static Value valueOf(int kb) { return kb ? number(kb) : Value(); }
+static Value valueOf(const QString& s) { return text(s); }
+static Value valueOf(const QStringList& l) { return list(l); }
+
 Value hardware(const Hardware& h) {
     Value v;
-    const auto kb = [](int n) { return n ? number(n) : Value(); };
-    add(v, "machines", list(h.machines));
-    add(v, "ram", kb(h.ram));
-    add(v, "slot-1-ram", kb(h.slot1Ram));
-    add(v, "slot-2-ram", kb(h.slot2Ram));
-    add(v, "slot-1", list(h.slot1));
-    add(v, "slot-2", list(h.slot2));
-    add(v, "printer", list(h.printer));
-    add(v, "interface", list(h.interface));
-    add(v, "disk-drive", list(h.diskDrive));
-    add(v, "other", text(h.other));
+    format::each(h, [&](const char* key, const auto& value) { add(v, key, valueOf(value)); });
     return v.map.empty() ? Value() : v;
 }
 
@@ -416,7 +410,7 @@ Value steps(const QList<Step>& l) {
     Value all;
     for (const Step& s : l) {
         Value v;
-        add(v, Step::kKeys[s.kind], s.kind == Step::Note ? text(s.text) : verbatim(s.text));
+        add(v, format::kSteps[s.kind], s.kind == Step::Note ? text(s.text) : verbatim(s.text));
         if (s.address) add(v, "address", scalarNode(hex(s.address), false));
         if (s.start) add(v, "start", scalarNode(hex(s.start), false));
         add(v, "mode", verbatim(s.mode));
@@ -586,11 +580,6 @@ Value prose(const QString& markdown, bool ofVariant) {
     return verbatim(wrapped(markdown, kWidth - (ofVariant ? 10 : 6)));   // without its indent
 }
 
-const QStringList kMachines{"PC-1500", "PC-1500A", "PC-1500D", "PC-1501", "PC-1600", "PC-1245", "PC-1250", "PC-1250A", "PC-1251",
-    "PC-1252", "PC-1253", "PC-1255", "PC-1260", "PC-1261", "PC-1262", "PC-1350", "PC-1350J", "PC-1360", "PC-1360K", "PC-1365",
-    "PC-1365K", "PC-1401", "PC-1402", "PC-1403", "PC-1403H", "PC-1421", "PC-1425", "PC-1450", "PC-1460", "PC-1475", "PC-2500",
-    "EL-5500II", "EL-5500III", "EL-5510", "EL-5520"};
-
 QStringList split(const QString& names) {
     QStringList all;
     for (const QString& s : names.split(','))
@@ -654,25 +643,6 @@ QString shown(const QList<QPair<QString, qint64>>& defines) {
     QStringList l;
     for (const auto& [name, value] : defines) l += QString("%1=%2").arg(name).arg(value);
     return l.join(", ");
-}
-
-std::optional<Step::Kind> kindOf(const QString& file) {
-    static const QRegularExpression code("^(bin|\\w*ml)$");
-    const QString s = QFileInfo(file).suffix().toLower();
-    if (s == "asm") return Step::Assembly;
-    if (s == "bas" || s == "bbin" || s == "bbas") return Step::Basic;
-    if (code.match(s).hasMatch()) return Step::MachineCode;
-    return {};
-}
-
-bool isUrl(const QString& s) {
-    static const QRegularExpression url("^https?://[^\\s/]+\\.\\S+$", QRegularExpression::CaseInsensitiveOption);
-    return url.match(s).hasMatch();
-}
-
-bool isPaper(const QString& file) {
-    static const QStringList allowed{"pdf", "md", "txt", "png", "jpg", "jpeg"};   // §6.1
-    return allowed.contains(QFileInfo(file).suffix().toLower());
 }
 
 }  // namespace edits

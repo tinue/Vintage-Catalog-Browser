@@ -10,7 +10,7 @@
 #include <cstdio>
 
 #include "Catalog.hpp"
-#include "Marks.hpp"
+#include "Format.hpp"
 #include "Preset.hpp"
 #include "TextFile.hpp"
 
@@ -30,14 +30,18 @@ static QJsonArray documents(const QList<Document>& l) {
     return a;
 }
 
+static QJsonValue json(int n) { return n; }
+static QJsonValue json(const QString& s) { return s; }
+static QJsonValue json(const QStringList& l) { return list(l); }
+
 static QJsonObject hardware(const Hardware& h) {
-    return {{"machines", list(h.machines)}, {"ram", h.ram}, {"slot-1-ram", h.slot1Ram}, {"slot-2-ram", h.slot2Ram},
-            {"slot-1", list(h.slot1)}, {"slot-2", list(h.slot2)}, {"printer", list(h.printer)}, {"interface", list(h.interface)},
-            {"disk-drive", list(h.diskDrive)}, {"other", h.other}};
+    QJsonObject o;
+    format::each(h, [&](const char* key, const auto& value) { o[key] = json(value); });
+    return o;
 }
 
 static QJsonObject step(const Step& s) {
-    QJsonObject o{{Step::kKeys[s.kind], s.text}};
+    QJsonObject o{{format::kSteps[s.kind], s.text}};
     if (s.address) o["address"] = qint64(*s.address);
     if (s.start) o["start"] = qint64(*s.start);
     for (const auto& [key, value] : QList<QPair<const char*, QString>>{{"mode", s.mode}, {"as", s.as}} + s.modules())
@@ -51,7 +55,7 @@ static QJsonObject step(const Step& s) {
 static QJsonObject work(const Work& w) {
     QJsonObject o;
     for (int i = 0; i < Work::kParts; ++i)
-        if (w.parts[i]) o[marks::kParts[i]] = marks::kStates[w.parts[i] - 1];
+        if (w.parts[i]) o[format::kParts[i]] = format::stateName(w.parts[i]);
     if (!w.note.isEmpty()) o["note"] = w.note;
     return o;
 }

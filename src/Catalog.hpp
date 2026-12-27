@@ -38,7 +38,6 @@ struct Hardware {
 // One step of `load` (§5).
 struct Step {
     enum Kind { Basic, MachineCode, Assembly, Store, Type, Note };
-    static constexpr const char* kKeys[] = {"basic", "machine-code", "assembly", "store", "type", "note"};   // of each kind
     Kind kind = Note;
     QString text;   // the path, the line to type or the note
     std::optional<quint32> address, start;
