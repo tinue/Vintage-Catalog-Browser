@@ -28,9 +28,10 @@ protected:
 class PictureView : public QWidget {
     Q_OBJECT
 public:
-    PictureView(const QString& file, const QString& caption, int highest, QWidget* parent = nullptr);
+    // `machines`: those it may show the display of.
+    PictureView(const QString& file, const QString& caption, int highest, const QStringList& machines, QWidget* parent = nullptr);
     // One that is in no file yet.
-    PictureView(const QImage& picture, const QString& caption, int highest, QWidget* parent = nullptr);
+    PictureView(const QImage& picture, const QString& caption, int highest, const QStringList& machines, QWidget* parent = nullptr);
     static bool there(const QString& file);
     bool hasHeightForWidth() const override { return true; }
     int heightForWidth(int w) const override;
@@ -38,13 +39,16 @@ public:
     QSize minimumSizeHint() const override { return {80, 20}; }
 
 protected:
+    bool event(QEvent* e) override;
     void paintEvent(QPaintEvent*) override;
 
 private:
     QSizeF paper(int w) const;
+    QSizeF display(const pictures::Glass& g, int w) const;   // with its frame
     pictures::Shown look() const;
     QString file_;
     QImage picture_;
+    QStringList machines_;
     int highest_;
 };
 

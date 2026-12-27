@@ -33,8 +33,12 @@ go elsewhere with changes, the window asks first.
 | Setup | Machines, the steps of Launch, hardware, presets and whether the program was started with these steps |
 
 - **Paste screenshot**, on About, or Cmd+V anywhere in that form, adds the picture that is on the clipboard: in Calc-U-1600,
-  choose **Edit > Copy Screen**, then paste here and type a caption. Save writes it as a PNG file beside the program's other
+  choose **Edit > Copy Screen**, then paste here and type a caption. Save writes its dots as a PNG file beside the program's other
   pictures, or into a folder `img` beside the program. × takes a picture out of the catalog; its file stays.
+- A picture with as many dots as a display has, or a whole multiple, holds just the dots. The browser draws them with the
+  gaps and the colours that Calc-U-1600 uses for the machine. Any other picture is shown as it is. The sizes: 156 x 32
+  (PC-1600), 156 x 7 (PC-1500), 120 x 7 (PC-1403, 1460), 80 x 7 (PC-1401, 1402, 1421), 150 x 32 (PC-1350, 1360) and
+  120 x 14 (PC-1261, 1475). Copy Screen works for the PC-1500 and PC-1600 only.
 - **Change link…**, on Instructions and Source, names another file. Files are never moved or deleted.
 - When you change the steps, the machines or the needs in Setup, *Started with these steps* is cleared. Tick it again after
   a test. Another file for Launch clears it too.

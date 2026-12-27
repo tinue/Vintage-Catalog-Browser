@@ -9,7 +9,8 @@
 class ProgramModel : public QAbstractListModel {
     Q_OBJECT
 public:
-    enum { Display = Qt::UserRole, Status, Rating };   // the file of the picture of the display, or empty; the marks
+    // The file of the picture of the display, or empty, and the machines it may be of; the marks
+    enum { Display = Qt::UserRole, Machines, Status, Rating };
     using QAbstractListModel::QAbstractListModel;
     // `machine`: its variants' pictures count (§3.2).
     void show(const Catalog* c, const QList<const Program*>& programs, const QString& machine);

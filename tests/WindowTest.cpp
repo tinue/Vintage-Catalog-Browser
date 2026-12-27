@@ -22,6 +22,7 @@
 #include "Emulator.hpp"
 #include "Fixture.hpp"
 #include "MainWindow.hpp"
+#include "Pictures.hpp"
 #include "ProgramList.hpp"
 #include "SourceView.hpp"
 #include "Theme.hpp"
@@ -251,6 +252,38 @@ private slots:
         m->setImageData(i);
         m->setText("READY");
         QApplication::clipboard()->setMimeData(m);
+    }
+    void drawsADisplay() {
+        QImage one(624, 128, QImage::Format_RGB32);
+        one.fill(0xe1e1e1);
+        for (int y = 0; y < 4; ++y)
+            for (int x = 0; x < 4; ++x) one.setPixel(x, y, 0x1e1e1e);
+        const auto shown = pictures::shown(one);
+        QVERIFY(shown.glass);
+        QCOMPARE(pictures::displaySize(*shown.glass, 4 * 164 + 3, 1), QSizeF(4 * 164, 4 * 40));
+        QCOMPARE(pictures::displaySize(*shown.glass, 164, 2), QSizeF(164, 40));
+        QImage out(8 * 164, 8 * 40, QImage::Format_RGB32);
+        out.fill(Qt::red);
+        QPainter p(&out);
+        pictures::paintDisplay(p, out.rect(), shown, 0);
+        p.end();
+        const QRgb glass = qRgb(159, 180, 152), ink = qRgb(0x20, 0x28, 0x18);
+        QCOMPARE(out.pixel(31, 32), glass);   // the border, four dots wide
+        QCOMPARE(out.pixel(32, 32), ink);
+        QCOMPARE(out.pixel(37, 37), ink);
+        QCOMPARE(out.pixel(39, 32), glass);   // the gap to the next dot
+        QCOMPARE(out.pixel(8 * 164 - 1, 8 * 40 - 1), glass);
+        const auto low = pictures::shown(one.copy(0, 0, 624, 28));
+        QVERIFY(low.glass && low.glass != shown.glass);
+        QCOMPARE(low.glass->background, QColor(150, 158, 142));
+        QVERIFY(!pictures::shown(one.copy(0, 0, 600, 100)).glass);
+        // Two displays with the same dots; the machine tells them apart. There are gaps between the characters.
+        const auto two = pictures::shown(one.copy(0, 0, 480, 56));
+        QCOMPARE(two.glass->machines, QStringList{"PC-1475"});
+        QCOMPARE(pictures::on(two, {"PC-1600", "PC-1261"}).glass->machines, QStringList{"PC-1261"});
+        QCOMPARE(pictures::on(two, {"PC-1262"}).glass, two.glass);
+        // Characters every 6 dots: 23 x 6 + 5 dots across, and the border
+        QCOMPARE(pictures::displaySize(*two.glass, 151 * 8, 1).width(), 151.0 * 8);
     }
     void pastesAScreenshot() {
         w->select("snake");

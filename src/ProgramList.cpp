@@ -19,7 +19,7 @@ QString ProgramModel::displayOf(const Catalog& c, const Program& p, const QStrin
     QList<Picture> all;
     for (int i : p.variantsFor(machine)) all += p.variants[i].screenshots;
     for (const Picture& x : all + p.screenshots)
-        if (const QString file = c.path(x.file); pictures::get(file).display) return file;
+        if (const QString file = c.path(x.file); pictures::get(file).glass) return file;
     return {};
 }
 
@@ -33,6 +33,7 @@ QVariant ProgramModel::data(const QModelIndex& i, int role) const {
         case Status: return p->status();
         case Rating: return p->rating;
         case Display: return displayOf(*catalog_, *p, machine_);
+        case Machines: return p->variants[p->variantsFor(machine_).first()].needs.machines;
         default: return {};
     }
 }
@@ -44,6 +45,11 @@ int ProgramModel::rowOf(const QString& id) const {
 }
 
 namespace {
+
+pictures::Shown shownOf(const QModelIndex& i) {
+    const QString file = i.data(ProgramModel::Display).toString();
+    return file.isEmpty() ? pictures::Shown() : pictures::on(pictures::get(file), i.data(ProgramModel::Machines).toStringList());
+}
 
 class RowDelegate : public QStyledItemDelegate {
 public:
@@ -57,14 +63,11 @@ public:
         QRect in = o.rect.adjusted(8, 6, -8, -6);
         mark::paint(*p, QRectF(in.left(), o.rect.center().y() - 6, 14, 14), Program::Status(i.data(ProgramModel::Status).toInt()), c);
         in.setLeft(in.left() + 22);
-        if (const QString file = i.data(ProgramModel::Display).toString(); !file.isEmpty()) {
-            const QRect box(in.right() - 161, o.rect.center().y() - 18, 162, 38);
-            p->setRenderHint(QPainter::Antialiasing);
-            p->setPen(Qt::NoPen);
-            p->setBrush(c.lcd);
-            p->drawRoundedRect(box, 3, 3);
-            pictures::paintDots(*p, box.adjusted(3, 3, -3, -3), pictures::get(file).image);
-            in.setRight(box.left() - 12);
+        if (const auto shown = shownOf(i); shown.glass) {
+            const QSize size = pictures::displaySize(*shown.glass, 164, p->device()->devicePixelRatioF()).toSize();
+            const QRect box(QPoint(in.right() + 1 - size.width(), o.rect.top() + (o.rect.height() - size.height()) / 2), size);
+            pictures::paintDisplay(*p, box, shown, 3);
+            in.setRight(in.right() - 164 - 12);
         }
         const auto line = [&](const QFont& f, const QRect& r, const QString& s) {
             p->setFont(f);
@@ -84,18 +87,19 @@ public:
 class WallDelegate : public QStyledItemDelegate {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
-    // 2 x 156 dots, 4 inside and 4 frame; the name; the gap to the next one
-    QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override { return {328 + 18, 80 + 26 + 14}; }
+    // 2 x 164 dots with the border, and 4 frame; the name; the gap to the next one
+    QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override { return {kWide + 18, kHigh + 26 + 14}; }
     void paint(QPainter* p, const QStyleOptionViewItem& o, const QModelIndex& i) const override {
         const auto& c = theme::colours();
         p->save();
         p->setRenderHint(QPainter::Antialiasing);
-        const QRect box(o.rect.left() + 4, o.rect.top() + 4, 328, 80);
+        const QRect box(o.rect.left() + 4, o.rect.top() + 4, kWide, kHigh);
         const bool here = o.state & QStyle::State_HasFocus;
-        p->setPen(QPen(here ? c.accent : c.lcdFrame, 4));
-        p->setBrush(c.lcd);
-        p->drawRoundedRect(QRectF(box).adjusted(2, 2, -2, -2), 5, 5);
-        pictures::paintDots(*p, box.adjusted(8, 8, -8, -8), pictures::get(i.data(ProgramModel::Display).toString()).image);
+        if (const auto shown = shownOf(i); shown.glass) {
+            const QSizeF size = pictures::displaySize(*shown.glass, kWide - 8, p->device()->devicePixelRatioF()) + QSizeF(8, 8);
+            // A lower one stands on the same line, above its name
+            pictures::paintDisplay(*p, {QPointF(box.left(), box.top() + kHigh - size.height()), size}, shown, 5, QPen(here ? c.accent : c.lcdFrame, 4));
+        }
         const QFont f = theme::body(13, QFont::DemiBold);
         p->setFont(f);
         p->setPen(c.fg);
@@ -103,6 +107,9 @@ public:
                     QFontMetrics(f).elidedText(i.data().toString(), Qt::ElideRight, box.width()));
         p->restore();
     }
+
+private:
+    static constexpr int kWide = 2 * 164 + 8, kHigh = 2 * 40 + 8;
 };
 
 }  // namespace

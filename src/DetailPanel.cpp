@@ -591,7 +591,7 @@ void DetailPanel::fillAbout() {
         rows->setContentsMargins(0, 0, 0, 0);
         rows->setSpacing(4);
         const bool there = PictureView::there(file);
-        if (there) rows->addWidget(new PictureView(file, x.caption, 380));
+        if (there) rows->addWidget(new PictureView(file, x.caption, 380, v.needs.machines));
         rows->addWidget(label("small", theme::body(12), there ? x.caption : QString("The picture %1 is missing.").arg(paths::name(file))));
         if (v.outputs.isEmpty() && p.outputs.isEmpty()) aboutRows_->addWidget(w);
         else papers += w;

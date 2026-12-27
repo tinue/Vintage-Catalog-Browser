@@ -20,7 +20,7 @@ Colours light() {
     c.band = "#443a31"; c.bandInk = "#ecebe7";
     c.fg = "#161616"; c.fg2 = "#2b2f33"; c.fg3 = "#3a3e43";
     c.accent = "#d4683a"; c.accentHi = "#e0784a"; c.accentLo = "#c85e30"; c.accentDeep = "#9e4a22"; c.onAccent = "#151210";
-    c.lcd = "#a6b19e"; c.lcdInk = "#202818"; c.lcdFrame = "#80858a";
+    c.lcd = "#9fb498"; c.lcdInk = "#202818"; c.lcdFrame = "#80858a";
     c.button1 = "#e8eaec"; c.button2 = "#c6c9cc";
     c.running = "#3d6b2f";
     c.selected = "#2b2622"; c.selectedInk = "#ecebe7"; c.bandLine = "#80746a";

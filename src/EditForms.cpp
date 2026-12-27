@@ -463,7 +463,8 @@ private:
             const QString path = place_.catalog->path(s.file);
             const bool there = !s.pasted.isNull() || PictureView::there(path);
             if (there) {
-                auto* view = s.pasted.isNull() ? new PictureView(path, s.caption, 110) : new PictureView(s.pasted, s.caption, 110);
+                auto* view = s.pasted.isNull() ? new PictureView(path, s.caption, 110, edition().needs.machines)
+                                                 : new PictureView(s.pasted, s.caption, 110, edition().needs.machines);
                 view->setFixedWidth(172);   // a display with whole dots
                 h->addWidget(view, 0, Qt::AlignTop);
             }

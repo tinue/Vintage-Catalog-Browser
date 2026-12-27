@@ -33,22 +33,22 @@ void Panel::paintEvent(QPaintEvent*) {
     p.drawText(t, Qt::AlignCenter, title());
 }
 
-static constexpr int kFrame = 4, kInside = 4, kWidestDisplay = 640;
+static constexpr int kFrame = 4, kWidestDisplay = 4 * 164 + 2 * kFrame;
 
-PictureView::PictureView(const QString& file, const QString& caption, int highest, QWidget* parent)
-    : QWidget(parent), file_(file), highest_(highest) {
+PictureView::PictureView(const QString& file, const QString& caption, int highest, const QStringList& machines, QWidget* parent)
+    : QWidget(parent), file_(file), machines_(machines), highest_(highest) {
     setAccessibleName(caption);
     QSizePolicy s(QSizePolicy::Expanding, QSizePolicy::Preferred);
     s.setHeightForWidth(true);
     setSizePolicy(s);
 }
 
-PictureView::PictureView(const QImage& picture, const QString& caption, int highest, QWidget* parent)
-    : PictureView(QString(), caption, highest, parent) {
+PictureView::PictureView(const QImage& picture, const QString& caption, int highest, const QStringList& machines, QWidget* parent)
+    : PictureView(QString(), caption, highest, machines, parent) {
     picture_ = picture;
 }
 
-pictures::Shown PictureView::look() const { return picture_.isNull() ? pictures::get(file_) : pictures::shown(picture_); }
+pictures::Shown PictureView::look() const { return pictures::on(picture_.isNull() ? pictures::get(file_) : pictures::shown(picture_), machines_); }
 
 bool PictureView::there(const QString& file) { return !pictures::get(file).image.isNull(); }
 
@@ -60,9 +60,18 @@ QSizeF PictureView::paper(int w) const {
 
 int PictureView::heightForWidth(int w) const {
     const auto s = look();
-    if (!s.display) return int(paper(w).height()) + 2;
-    const int edge = 2 * (kFrame + kInside);
-    return (qMin(w, kWidestDisplay) - edge) * pictures::kDots.height() / pictures::kDots.width() + edge;
+    return s.glass ? qCeil(display(*s.glass, w).height()) : int(paper(w).height()) + 2;
+}
+
+QSizeF PictureView::display(const pictures::Glass& g, int w) const {
+    return pictures::displaySize(g, qMin(w, kWidestDisplay) - 2 * kFrame, devicePixelRatioF()) + QSizeF(2 * kFrame, 2 * kFrame);
+}
+
+bool PictureView::event(QEvent* e) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+    if (e->type() == QEvent::DevicePixelRatioChange) updateGeometry();   // on another screen a display has another size
+#endif
+    return QWidget::event(e);
 }
 
 QSize PictureView::sizeHint() const { return {kWidestDisplay, heightForWidth(kWidestDisplay)}; }
@@ -71,15 +80,7 @@ void PictureView::paintEvent(QPaintEvent*) {
     const auto& c = theme::colours();
     const auto s = look();
     QPainter p(this);
-    if (s.display) {
-        p.setRenderHint(QPainter::Antialiasing);
-        const QRectF r(0, 0, qMin(width(), kWidestDisplay), height());
-        p.setPen(QPen(c.lcdFrame, kFrame));
-        p.setBrush(c.lcd);
-        p.drawRoundedRect(r.adjusted(2, 2, -2, -2), 5, 5);
-        pictures::paintDots(p, r.adjusted(kFrame + kInside, kFrame, -kFrame - kInside, -kFrame), s.image);
-        return;
-    }
+    if (s.glass) return pictures::paintDisplay(p, {QPointF(), display(*s.glass, width())}, s, 5, QPen(c.lcdFrame, kFrame));
     p.setRenderHint(QPainter::SmoothPixmapTransform);
     const QRectF r(QPointF(1, 1), paper(width()));
     p.fillRect(r, Qt::white);
