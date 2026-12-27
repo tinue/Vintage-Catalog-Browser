@@ -163,7 +163,8 @@ def main():
         sys.exit(__doc__)
     catalog = Path(arguments[0])
     try:
-        data = yaml.load(catalog.read_text("utf-8"), Loader)
+        text = catalog.read_text("utf-8")
+        data = yaml.load(text, Loader)
     except yaml.YAMLError as error:
         sys.exit(f"error: {error}")
     schema = yaml.safe_load((Path(__file__).parent / "catalog.schema.json").read_text("utf-8"))
@@ -180,6 +181,8 @@ def main():
         sys.exit(1)
     check = Check(catalog)
     ids = [p["id"] for p in data["programs"]]
+    check.errors += [f"line {n}: the subset has no escapes, use single quotes: {line.strip()[:80]}"
+                     for n, line in enumerate(text.splitlines(), 1) if re.match(r'\s*(- )?[a-z0-9-]+: "[^"]*\\', line)]
     check.errors += [f"{i}: id used twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
     for program in data["programs"]:
         check.program(program, data.get("categories", {}))

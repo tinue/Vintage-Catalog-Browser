@@ -524,9 +524,15 @@ private slots:
                       {{p.id, {}, {"name"}, edits::text(p.name)}, {p.id, {}, {"abstract"}, edits::prose(edits::joined(p.abstract), false)}}, p.id);
             for (const Variant& v : p.variants) {
                 QList<Step> load = v.load;
-                load.prepend(load.takeLast());
-                load.append(v.load.first());
-                roundTrip({{p.id, v.id, {"load"}, edits::steps(load)}}, {{p.id, v.id, {"load"}, edits::steps(v.load)}}, p.id + '.' + v.id);
+                if (load.isEmpty()) {   // only presets
+                    load.append(Step{});
+                    load.first().text = "Switch it on";
+                } else {
+                    load.prepend(load.takeLast());
+                    load.append(v.load.first());
+                }
+                roundTrip({{p.id, v.id, {"load"}, edits::steps(load)}}, {{p.id, v.id, {"load"}, v.load.isEmpty() ? edits::Value() : edits::steps(v.load)}},
+                          p.id + '.' + v.id);
                 Hardware h = v.needs;
                 h.other = "x";
                 h.ram = 7;

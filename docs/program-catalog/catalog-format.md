@@ -21,7 +21,8 @@ the rules below that need the files; `--uncatalogued` also lists programs and PD
 
 The syntax is the YAML subset of the [Calc-U file formats](https://github.com/tinue/Calc-U/blob/main/docs/formats/README.md):
 kebab-case keys, `|` for longer text, no anchors, no folded text, no key twice, unknown keys are an error.
-Hex numbers are written `0xC0C5`: `&C0C5` as a value is an anchor in YAML.
+Hex numbers are written `0xC0C5`: `&C0C5` as a value is an anchor in YAML. The subset has no escapes: a text that contains
+`"` stands in single quotes, not in double quotes with `\"`.
 
 **Paths** use `/`. A relative path starts at the folder of the catalog file; an absolute path or `~/` reaches
 software elsewhere, and `..` is allowed. The spelling, upper and lower case included, is that of the file on disk.
