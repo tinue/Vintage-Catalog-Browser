@@ -544,6 +544,45 @@ private slots:
         QVERIFY(steps("      - type: NEW\n        mode: pro\n", "PC-1401").text.endsWith("  - key: basic\n  - key: basic\n  - type: NEW\n"));
         QVERIFY(steps("      - type: NEW\n        mode: pro\n", "PC-1261").text.endsWith("  - key: pro\n  - type: NEW\n"));
     }
+    void connects_data() {
+        QTest::addColumn<QString>("machine");
+        QTest::addColumn<QByteArray>("needs");
+        QTest::addColumn<QByteArray>("has");       // in the preset, or empty:
+        QTest::addColumn<QString>("why");
+        const auto row = [](const char* name, const char* machine, const char* needs, const char* has, const char* why = "") {
+            QTest::newRow(name) << machine << "      " + QByteArray(needs) + "\n" << QByteArray(has) << why;
+        };
+        row("smallest module", "PC-1500", "ram: 10", "slot-1: { name: CE-155 }\n");
+        row("only by its name", "PC-1600", "slot-1-ram: 8", "slot-1: { name: CE-1600M }\n");
+        row("named", "PC-1600", "slot-1: [CE-155]", "slot-1: { name: CE-155 }\n");
+        row("both slots", "PC-1600", "ram: 112", "slot-1: { name: CE-1600M }\nslot-2: { name: CE-1601M }\n");
+        row("size of the only module", "PC-1500", "ram: 36", "", "no module with 32.5 KB");
+        row("size in all", "PC-1600", "ram: 113", "", "no module with 113 KB");
+        row("second slot", "PC-1500", "slot-2-ram: 16", "", "no module with 16 KB");
+        row("too small", "PC-1500", "slot-1: [CE-151]\n      slot-1-ram: 8", "", "The CE-151 has less than 8 KB");
+        row("module of another", "PC-1500", "slot-1: [CE-1600M]", "", "no CE-1600M for the PC-1500");
+        row("smallest card", "PC-1350", "ram: 6", "slot-1: { name: RAM card 8 KB }\n");
+        row("largest card", "PC-1350", "slot-1-ram: 32", "", "no module with 32 KB");
+        row("drive in a printer", "PC-1600", "disk-drive: [CE-1600F]", "CE-1600P");
+        row("drive without it", "PC-1600", "printer: [CE-150]\n      disk-drive: [CE-1600F]", "", "The CE-1600F needs the CE-1600P, not the CE-150.");
+        row("drive of its own", "PC-1403", "disk-drive: [CE-140F]", "CE-140F");
+        row("no drive", "PC-1401", "disk-drive: [CE-140F]", "", "no CE-140F for the PC-1401");
+        row("no interface", "PC-1403", "interface: [CE-158]", "", "no CE-158 for the PC-1403");
+    }
+    void connects() {
+        QFETCH(QString, machine);
+        QFETCH(QByteArray, needs);
+        QFETCH(QByteArray, has);
+        QFETCH(QString, why);
+        const Launch l = steps("      - type: RUN\n        mode: run\n", machine, needs);
+        QCOMPARE(l.possible(), why.isEmpty());
+        QVERIFY2(l.text.contains(has), l.text);
+        QVERIFY2(l.refusal.contains(why), qPrintable(l.refusal));
+    }
+    void twoSlots() {
+        QVERIFY(preset::hasTwoSlots("PC-1600"));
+        for (const char* m : {"PC-1500", "PC-1360", "PC-1246"}) QVERIFY(!preset::hasTwoSlots(m));
+    }
     void refusals_data() {
         QTest::addColumn<QByteArray>("load");
         QTest::addColumn<QByteArray>("needs");

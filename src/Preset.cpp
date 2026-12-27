@@ -16,7 +16,25 @@ enum class Family { Lh5801, Pc1600, Sc61860 };
 struct Module {
     const char* name;
     int kb;
+    bool named = false;   // only taken if the catalog names it
 };
+
+// What Calc-U-1600 can connect to the machines of a family.
+struct Equipment {
+    QStringList printers, interfaces, drives;
+    const char* carrier;      // the printer that the drive is part of, or nullptr
+    QList<Module> slot[2];    // from the smallest to the largest
+};
+
+const Equipment& equipment(Family f) {
+    static const QList<Module> small{{"CE-151", 4}, {"CE-155", 8}, {"CE-161", 16}, {"CE-163F", 32}, {"CE-1638", 32}};
+    static const Equipment lh5801{{"CE-150"}, {"CE-158"}, {}, nullptr, {small, {}}};
+    static const Equipment pc1600{{"CE-150", "CE-1600P"}, {"CE-158"}, {"CE-1600F"}, "CE-1600P",
+        {{{"CE-151", 4, true}, {"CE-155", 8, true}, {"CE-161", 16, true}, {"CE-163F", 32, true}, {"CE-1638", 32, true}, {"CE-1600M", 32}},
+         {{"CE-161", 16, true}, {"CE-1600M", 32}, {"CE-1601M", 64}}}};
+    static const Equipment sc61860{{"CE-126P"}, {}, {"CE-140F"}, nullptr, {}};   // RAM cards: see Model
+    return f == Family::Lh5801 ? lh5801 : f == Family::Pc1600 ? pc1600 : sc61860;
+}
 
 // What Calc-U-1600 emulates (its products/calc-u-1600/models.json), and how a machine stands after a cold boot.
 struct Model {
@@ -30,7 +48,7 @@ struct Model {
     const char* toggle;  // the key from CAL to RUN and between RUN and PRO; nullptr: `run` and `pro`
     int cards;           // slots for RAM cards
     bool needsCard;
-    bool diskDrive;      // CE-140F
+    bool diskDrive;
     int smallestCard = 2, largestCard = 32;   // KB
 };
 
@@ -39,7 +57,7 @@ const Model models[] = {
     {"PC-1500A", "pc1500a", "PC-1500", Family::Lh5801, 8.5, nullptr, "pro", "mode", 0, false, false},
     {"PC-1500D", "pc1500d", "PC-1500", Family::Lh5801, 3.5, nullptr, "pro", "mode", 0, false, false},
     {"PC-1501", "pc1501", "PC-1500", Family::Lh5801, 8.5, nullptr, "pro", "mode", 0, false, false},
-    {"PC-1600", "pc1600", "PC-1600", Family::Pc1600, 16, nullptr, "run", "mode", 0, false, false},
+    {"PC-1600", "pc1600", "PC-1600", Family::Pc1600, 16, nullptr, "run", "mode", 0, false, true},
     {"PC-1403H", "pc1403h", "PC-1403", Family::Sc61860, 32, "enter", "cal", "basic", 0, false, true},
     {"PC-1403", "pc1403", "PC-1403", Family::Sc61860, 8, "enter", "cal", "basic", 0, false, true},
     {"PC-1401", "pc1401", "PC-1401", Family::Sc61860, 4, nullptr, "cal", "basic", 0, false, false},
@@ -52,9 +70,6 @@ const Model models[] = {
     {"PC-1460", "pc1460", "PC-1460", Family::Sc61860, 0, "y", "cal", "basic", 1, true, true},
     {"PC-1475", "pc1475", "PC-1475", Family::Sc61860, 0, "y", "run", "basic", 2, true, true},
 };
-
-const Module slot1Modules[] = {{"CE-151", 4}, {"CE-155", 8}, {"CE-161", 16}, {"CE-163F", 32}, {"CE-1638", 32}, {"CE-1600M", 32}};
-const Module slot2Modules[] = {{"CE-161", 16}, {"CE-1600M", 32}, {"CE-1601M", 64}};
 
 const Model* modelNamed(const QString& name) {
     for (const Model& m : models)
@@ -69,7 +84,7 @@ struct Refused {
 // The hardware of the preset's header.
 class Build {
 public:
-    Build(const Model& m, const Hardware& h) : m_(m), h_(h) {
+    Build(const Model& m, const Hardware& h) : m_(m), has_(equipment(m.family)), h_(h) {
         peripherals();
         if (m.family == Family::Sc61860) cards();
         else modules();
@@ -92,56 +107,53 @@ private:
         throw Refused{QString("Calc-U-1600 has no %1 for the %2.").arg(named.join(" or "), m_.name)};
     }
     void peripherals() {
-        const bool sc = m_.family == Family::Sc61860, pc1600 = m_.family == Family::Pc1600;
-        if (!h_.printer.isEmpty())
-            printer_ = choose(h_.printer, sc ? QStringList{"CE-126P"} : pc1600 ? QStringList{"CE-150", "CE-1600P"} : QStringList{"CE-150"});
-        if (!h_.interface.isEmpty()) interface_ = choose(h_.interface, sc ? QStringList{} : QStringList{"CE-158"});
+        if (!h_.printer.isEmpty()) printer_ = choose(h_.printer, has_.printers);
+        if (!h_.interface.isEmpty()) interface_ = choose(h_.interface, has_.interfaces);
         if (!h_.diskDrive.isEmpty()) {
-            const QString d = choose(h_.diskDrive, pc1600 ? QStringList{"CE-1600F"} : m_.diskDrive ? QStringList{"CE-140F"} : QStringList{});
-            if (sc) drive_ = d;
-            else if (printer_.isEmpty() || h_.printer.contains("CE-1600P")) printer_ = "CE-1600P";   // it carries the drive
-            else throw Refused{"The CE-1600F needs the CE-1600P, not the " + printer_ + "."};
+            const QString d = choose(h_.diskDrive, m_.diskDrive ? has_.drives : QStringList());
+            if (!has_.carrier) drive_ = d;
+            else if (printer_.isEmpty() || h_.printer.contains(has_.carrier)) printer_ = has_.carrier;
+            else throw Refused{QString("The %1 needs the %2, not the %3.").arg(d, has_.carrier, printer_)};
         }
         if (!interface_.isEmpty() && printer_ == "CE-1600P") throw Refused{"Calc-U-1600 can't connect the CE-158 and the CE-1600P together."};
     }
-    template <size_t N> static int size(const Module (&all)[N], const QString& name) {
-        for (const Module& x : all)
-            if (name == QLatin1String(x.name)) return x.kb;
+    int size(int slot) const {
+        for (const Module& x : has_.slot[slot])
+            if (slot_[slot] == QLatin1String(x.name)) return x.kb;
         return 0;
     }
-    template <size_t N> static QStringList names(const Module (&all)[N]) {
-        QStringList s;
-        for (const Module& x : all) s += x.name;
-        return s;
+    // The smallest one with so much, else the largest; empty: there is none for this slot.
+    QString module(int slot, double kb) const {
+        QString best;
+        for (const Module& x : has_.slot[slot]) {
+            if (x.named) continue;
+            best = x.name;
+            if (x.kb >= kb) break;
+        }
+        return best;
     }
     void modules() {
-        const bool pc1600 = m_.family == Family::Pc1600;
-        if (!h_.slot1.isEmpty()) {
-            QStringList has = names(slot1Modules);
-            if (!pc1600) has.removeAll("CE-1600M");
-            slot_[0] = choose(h_.slot1, has);
+        const QStringList named[] = {h_.slot1, h_.slot2};
+        const int ram[] = {h_.slot1Ram, h_.slot2Ram};
+        for (int i = 0; i < 2; ++i)
+            if (!named[i].isEmpty()) {
+                QStringList has;
+                for (const Module& x : has_.slot[i]) has += x.name;
+                slot_[i] = choose(named[i], has);
+            }
+        for (int i = 0; i < 2; ++i) {
+            if (size(i) >= ram[i]) continue;
+            if (!slot_[i].isEmpty()) throw Refused{QString("The %1 has less than %2 KB.").arg(slot_[i]).arg(ram[i])};
+            slot_[i] = module(i, ram[i]);
+            if (size(i) < ram[i]) none(ram[i]);
         }
-        if (!h_.slot2.isEmpty()) slot_[1] = choose(h_.slot2, pc1600 ? names(slot2Modules) : QStringList{});
-        if (h_.slot1Ram && size(slot1Modules, slot_[0]) < h_.slot1Ram) {
-            if (!slot_[0].isEmpty()) throw Refused{QString("The %1 has less than %2 KB.").arg(slot_[0]).arg(h_.slot1Ram)};
-            slot_[0] = smallest(h_.slot1Ram);
-        }
-        if (h_.slot2Ram && size(slot2Modules, slot_[1]) < h_.slot2Ram) {
-            if (!slot_[1].isEmpty()) throw Refused{QString("The %1 has less than %2 KB.").arg(slot_[1]).arg(h_.slot2Ram)};
-            slot_[1] = !pc1600 ? none(h_.slot2Ram) : h_.slot2Ram <= 32 ? "CE-1600M" : h_.slot2Ram <= 64 ? "CE-1601M" : none(h_.slot2Ram);
-        }
-        const auto missing = [&] { return h_.ram - m_.ram - size(slot1Modules, slot_[0]) - size(slot2Modules, slot_[1]); };
-        if (missing() > 0 && slot_[0].isEmpty()) slot_[0] = pc1600 ? "CE-1600M" : smallest(missing());
-        if (missing() > 0 && slot_[1].isEmpty() && pc1600) slot_[1] = missing() <= 32 ? "CE-1600M" : "CE-1601M";
-        if (missing() > 0) none(h_.ram);
+        const auto missing = [&] { return h_.ram - m_.ram - size(0) - size(1); };
+        const double wanted = has_.slot[1].isEmpty() && slot_[0].isEmpty() ? missing() : h_.ram;   // of the only module, or in all
+        for (int i = 0; i < 2; ++i)
+            if (missing() > 0 && slot_[i].isEmpty()) slot_[i] = module(i, missing());
+        if (missing() > 0) none(wanted);
     }
-    QString smallest(double kb) const {
-        if (m_.family == Family::Pc1600) return kb <= 32 ? "CE-1600M" : none(kb);
-        for (const Module& x : slot1Modules)
-            if (x.kb >= kb && qstrcmp(x.name, "CE-1600M") != 0) return x.name;
-        return none(kb);
-    }
-    [[noreturn]] QString none(double kb) const {
+    [[noreturn]] void none(double kb) const {
         throw Refused{QString("Calc-U-1600 has no module with %1 KB for the %2.").arg(kb).arg(m_.name)};
     }
     void cards() {
@@ -158,6 +170,7 @@ private:
     }
 
     const Model& m_;
+    const Equipment& has_;
     const Hardware& h_;
     QString printer_, interface_, drive_, slot_[2];
 };
@@ -291,6 +304,11 @@ private:
 };
 
 }  // namespace
+
+bool hasTwoSlots(const QString& machine) {
+    const Model* m = modelNamed(machine);
+    return m && !equipment(m->family).slot[1].isEmpty();
+}
 
 Header header(const QByteArray& f) {
     const auto at = [&](int i) { return quint32(quint8(f[i])); };

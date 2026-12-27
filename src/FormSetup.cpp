@@ -9,6 +9,7 @@
 
 #include "Format.hpp"
 #include "Paths.hpp"
+#include "Preset.hpp"
 #include "Text.hpp"
 #include "TextFile.hpp"
 
@@ -300,7 +301,7 @@ private:
                 if (machines_.contains(m) || m == add->itemText(i)) all += m;
             machines_ = all;
             rebuildMachines();
-            rebuildSteps();   // an assembly step has other fields for the PC-1600
+            rebuildSteps();   // an assembly step has other fields for a machine with two slots
             touched();
         });
     }
@@ -423,7 +424,7 @@ private:
         else if (d.kind == Step::Store) all = {{"Name on the drive", "S2:DW.CFG", &Draft::as, 150}};
         else if (d.kind == Step::Assembly) {
             all = {{"Machine", "as in the source", &Draft::machine, 126}};
-            const bool two = machines_.contains("PC-1600");
+            const bool two = std::any_of(machines_.begin(), machines_.end(), preset::hasTwoSlots);
             if (two || !d.mem1.isEmpty() || !d.mem2.isEmpty()) all += {{"Slot 1", "", &Draft::mem1, 80}, {"Slot 2", "", &Draft::mem2, 80}};
             if (!two || !d.mem.isEmpty()) all += {"Module", "", &Draft::mem, 80};
             all += {"Constants", "NAME=1", &Draft::defines, 96};
