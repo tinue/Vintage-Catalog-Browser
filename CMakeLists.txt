@@ -35,6 +35,7 @@ add_library(catalog STATIC
   src/Marks.cpp     src/Marks.hpp      # the owner's marks, and how they are written
   src/Paths.cpp     src/Paths.hpp      # a path as the user sees it
   src/Preset.cpp    src/Preset.hpp     # what Calc-U-1600 is given
+  src/Settings.cpp  src/Settings.hpp   # what this computer remembers
   src/SourceFile.cpp src/SourceFile.hpp  # what a program is loaded from
   src/TextFile.cpp  src/TextFile.hpp)  # a listing or instructions, edited
 target_include_directories(catalog PUBLIC src)

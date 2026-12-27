@@ -1,4 +1,4 @@
-// The owner's marks (catalog-format.md §3.3): rating, launches and work. Each is written into the catalog at once.
+// The owner's marks (catalog-format.md §3.3): rating and work. Each is written into the catalog at once.
 #pragma once
 
 #include <QStringList>
@@ -9,7 +9,7 @@
 namespace marks {
 
 struct Change {
-    enum What { Rating, Launch, State, Note };
+    enum What { Rating, State, Note };
     What what = Rating;
     QString program, variant;   // IDs; no variant: the program has none, or it is the rating
     int stars = 0;              // of Rating; 0 takes it away

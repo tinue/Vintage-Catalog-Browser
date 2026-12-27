@@ -12,7 +12,6 @@
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QSettings>
 #include <QStandardPaths>
 #include <QTextBrowser>
 #include <QTextBlock>
@@ -116,10 +115,8 @@ private slots:
     }
     void init() {
         fx = std::make_unique<Fixture>();
-        QSettings::setDefaultFormat(QSettings::IniFormat);
-        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, fx->at("settings"));
         emulator = new FakeEmulator;
-        w = std::make_unique<MainWindow>(emulator);
+        w = std::make_unique<MainWindow>(emulator, fx->at("settings.ini"));
         w->show();
         QString error;
         QVERIFY2(w->open(fx->file(), &error), qPrintable(error));
@@ -128,7 +125,7 @@ private slots:
 
     void opensAndKeeps() {
         QCOMPARE(w->programs()->rowCount(), 3);
-        QCOMPARE(QSettings().value("catalogs/last").toString(), w->catalog().file);
+        QCOMPARE(Settings(fx->at("settings.ini")).last(), w->catalog().file);
         fx->write("bad.catalog.yaml", Fixture::text() + "wrong: 1\n");
         QString error;
         QVERIFY(!w->open(fx->at("bad.catalog.yaml"), &error));
@@ -984,10 +981,27 @@ private slots:
         QVERIFY(!w->findChild<Stars*>()->hasFocus());
         button("Start again")->click();
         QVERIFY(says("Launched twice"));
-        QVERIFY(onDisk().contains("    launched: 2\n"));
+        QCOMPARE(onDisk(), Fixture::text());   // the catalog is left alone
         emulator->works = false;
         button("Start again")->click();
         QVERIFY(says("Launched twice"));
+        // The next time, and only for this program
+        emulator = new FakeEmulator;
+        w = std::make_unique<MainWindow>(emulator, fx->at("settings.ini"));
+        w->show();
+        QString error;
+        QVERIFY2(w->open(fx->file(), &error), qPrintable(error));
+        w->select("snake");
+        QVERIFY(says("Launched twice"));
+        Filter f;
+        f.neverLaunched = true;
+        w->setFilter(f);
+        QCOMPARE(w->programs()->rowCount(), 2);
+        // Another catalog has a program with the same ID
+        fx->write("other.catalog.yaml", Fixture::text().replace("catalog-id: test", "catalog-id: other"));
+        QVERIFY2(w->open(fx->at("other.catalog.yaml"), &error), qPrintable(error));
+        w->select("snake");
+        QVERIFY(says("Never launched"));
     }
     void tellsWhatIsNotSaved() {
         w->select("snake");
@@ -1002,11 +1016,12 @@ private slots:
         QCOMPARE(note()->text(), "Kept");
         button("Launch")->click();
         QCOMPARE(emulator->presets.size(), 1);
-        QVERIFY(says("Launch count not saved."));
+        QVERIFY(says("Launched once"));
+        QVERIFY(says("Note not saved."));
         QFile::setPermissions(fx->file(), QFile::ReadOwner | QFile::WriteOwner);
         button("Try again")->click();
         QVERIFY(!says("not saved."));
-        QVERIFY(says("Launched once"));
+        QVERIFY(onDisk().contains("      note: Kept\n"));
     }
     void keepsWhatOthersWrote() {
         w->select("snake");
@@ -1042,7 +1057,7 @@ private slots:
     // by whoever runs this test. It replaces the machine of one that is open.
     void reallyLaunches() {
         if (!qEnvironmentVariableIsSet("CATALOG_LAUNCH")) QSKIP("CATALOG_LAUNCH is not set");
-        w = std::make_unique<MainWindow>(Emulator::create(nullptr));
+        w = std::make_unique<MainWindow>(Emulator::create(nullptr), fx->at("settings.ini"));
         w->show();
         QString error;
         QVERIFY2(w->open(qEnvironmentVariable("CATALOG_FILE"), &error), qPrintable(error));
@@ -1063,7 +1078,6 @@ private slots:
         const QString folder = qEnvironmentVariable("CATALOG_SHOTS"), file = qEnvironmentVariable("CATALOG_FILE");
         if (folder.isEmpty() || file.isEmpty()) QSKIP("CATALOG_SHOTS and CATALOG_FILE are not set");
         QVERIFY(QDir().mkpath(folder));
-        emulator->works = false;   // else it would count the launches in that catalog
         QString error;
         QVERIFY2(w->open(file, &error), qPrintable(error));
         const QString look = qEnvironmentVariable("CATALOG_LOOK");   // light or dark: only that one

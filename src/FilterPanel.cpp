@@ -99,20 +99,20 @@ void FilterPanel::setCatalog(const Catalog* c) {
     for (const QString& l : languages) language_->addItem(text::language(l), l);
 }
 
-void FilterPanel::show(const Filter& f) {
+void FilterPanel::show(const Filter& f, const Filter::Launched& launched) {
     shown_ = f;
     if (!catalog_) return;
-    const auto machines = f.perMachine(*catalog_);
+    const auto machines = f.perMachine(*catalog_, launched);
     machine_->clear();
     machine_->addItem("All machines", QString());
     for (const QString& m : catalog_->machines()) machine_->addItem(QString("%1 (%2)").arg(m).arg(machines.value(m)), m);
     machine_->setCurrentIndex(qMax(0, machine_->findData(f.machine)));
-    const auto categories = f.perCategory(*catalog_);
+    const auto categories = f.perCategory(*catalog_, launched);
     for (const auto& [id, b] : buttons_) {
         b->setCount(categories.value(id));
         b->setChecked(id == f.category);
     }
-    const auto kinds = f.perKind(*catalog_);
+    const auto kinds = f.perKind(*catalog_, launched);
     kind_->clear();
     kind_->addItem("Any", Filter::Any);
     // The two in the middle are part of the one above them.

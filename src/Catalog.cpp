@@ -78,10 +78,6 @@ Program::Status Program::status() const {
     return !checked ? New : !open ? Done : Started;
 }
 
-bool Program::launched() const {
-    return std::any_of(variants.begin(), variants.end(), [](const Variant& v) { return v.launched > 0; });
-}
-
 namespace {
 
 struct Refused {
@@ -289,7 +285,6 @@ void loadable(Keys& k, Variant& v) {
     v.files = k.list("files");
     v.tested = k.list("tested");
     v.knownProblem = k.text("known-problem");
-    v.launched = int(qMin<qint64>(k.number("launched").value_or(0), INT_MAX));
     if (const YamlNode* n = k.find("work")) v.work = work(*n);
 }
 
@@ -372,6 +367,8 @@ Catalog catalog(const YamlNode& root) {
     k.find("format");
     k.find("format-version");
     Catalog c;
+    c.id = k.needText("catalog-id");
+    if (!format::isId(c.id)) refuse(*k.find("catalog-id"), "\"catalog-id\" has other characters than a-z, 0-9 and -");
     c.name = k.needText("catalog-name");
     c.description = k.text("description");
     if (const YamlNode* n = k.find("categories")) {

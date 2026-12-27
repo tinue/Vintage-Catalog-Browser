@@ -1,6 +1,6 @@
 # Program catalog format
 
-> **Draft 8, 2026-12-27.** Open points: §9.
+> **Draft 9, 2026-12-27.** Open points: §9.
 
 A program catalog describes a collection of programs for vintage pocket computers and calculators, so that software
 can browse it and load a program from it. It consists of:
@@ -36,6 +36,7 @@ it (§6.1). The name of a program stays as its author wrote it.
 |---|:---:|---|
 | `format` | yes | `vintage-program-catalog` |
 | `format-version` | yes | `1` |
+| `catalog-id` | yes | `a-z`, `0-9`, `-`; differs from the other catalogs and is never changed: software keeps what it knows about a program, such as how often it was launched, under this ID and the program's |
 | `catalog-name` | yes | Name of the collection |
 | `description` | no | One line |
 | `categories` | no | Category ID: heading, in the order to show them |
@@ -69,7 +70,6 @@ it (§6.1). The name of a program stays as its author wrote it.
 | `tested` | no | `emulator`, `hardware` or both: it was started there with these `load` steps, on at least one of its machines |
 | `known-problem` | no | One line |
 | `rating` | no | The owner's rating, a whole number from `1` to `5` (§3.3) |
-| `launched` | no | How many times software has launched it (§3.3) |
 | `work` | no | How far the owner's work on the entry is (§3.3) |
 
 ### 3.1 Variants
@@ -92,7 +92,7 @@ plotter.
 | `tagline` | Optional: what is special about this variant. Shown beside the program's `tagline` |
 | `details`, `screenshots`, `outputs`, `instructions`, `documents` | Add to the program's |
 | `authors`, `language`, `homepage`, `download`, `source`, `rights`, `requires`, `optional` | Replace the program's as a whole |
-| `presets`, `files`, `tested`, `known-problem`, `launched`, `work` | The variant's own; with `variants`, the program has none |
+| `presets`, `files`, `tested`, `known-problem`, `work` | The variant's own; with `variants`, the program has none |
 
 `rating` belongs to the program; a variant has none.
 
@@ -144,14 +144,13 @@ So whatever holds for all variants stands once, in the program. Variants may nam
   meets is the default; the others are offered.
 - **Without a machine** all variants are shown, each under its `name` with its machines, pictures and instructions.
 
-### 3.3 The owner's marks: `rating`, `launched` and `work`
+### 3.3 The owner's marks: `rating` and `work`
 
 These keys say what the owner of the catalog thinks of a program and has done with it. They are personal, unlike
 `tested` and `known-problem`, which are facts for every reader.
 
 ```yaml
     rating: 5
-    launched: 12
     work:
       launch: ok
       program: fixed
@@ -163,9 +162,6 @@ These keys say what the owner of the catalog thinks of a program and has done wi
 **`rating`** is a whole number from 1 to 5, shown as stars. Without the key the program is not rated, which is not a low
 rating. Software shows the programs with 5 as the category *Favorites*. It is derived: `categories` does not list it,
 and each program stays in its own category too.
-
-**`launched`** goes up by one each time the user launches the variant from the software and the emulator accepts it.
-Without the key it is 0. The list shows the sum of a program's variants.
 
 **`work`** has at least one of these keys:
 
@@ -195,8 +191,8 @@ applies counts:
 3. **Done:** every part is `ok`, `fixed` or `given-up`.
 4. **Started:** everything else.
 
-Software may change these keys at any time, as the user rates, launches and checks programs. If it can't write the file,
-the program can still be launched; the launch is then not counted.
+Software may change these keys at any time, as the user rates and checks programs. Launching a program changes nothing in
+the catalog: how often that was belongs to the computer, and software keeps it in its own settings.
 
 ### 3.4 Writing
 
@@ -334,6 +330,7 @@ their place.
 ```yaml
 format: vintage-program-catalog
 format-version: 1
+catalog-id: pc-1600-programs
 catalog-name: PC-1600 programs
 
 categories:

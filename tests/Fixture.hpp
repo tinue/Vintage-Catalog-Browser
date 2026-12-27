@@ -30,6 +30,7 @@ struct Fixture {
     static QByteArray text() {
         return R"(format: vintage-program-catalog
 format-version: 1
+catalog-id: test
 catalog-name: Test
 categories:
   games: Games

@@ -31,11 +31,11 @@ def expected(program):
     out["rating"] = program.get("rating", 0)
     out["variants"] = []
     for v in program.get("variants", [None]):
-        own = v or {k: program[k] for k in ("load", "presets", "files", "tested", "known-problem", "launched", "work") if k in program}
+        own = v or {k: program[k] for k in ("load", "presets", "files", "tested", "known-problem", "work") if k in program}
         e = {k: value(own, k) for k in ("id", "name", "tagline", "details", "instructions", "screenshots", "outputs",
                                         "documents", "presets", "files", "tested", "known-problem")}
         e |= {k: value(own if k in own else program, k) for k in REPLACED}
-        e |= {"load": own["load"], "launched": own.get("launched", 0), "work": own.get("work", {})}
+        e |= {"load": own["load"], "work": own.get("work", {})}
         out["variants"].append(e)
     return out
 
@@ -45,7 +45,7 @@ read = json.loads(subprocess.run([tool, "json", file], check=True, capture_outpu
 with open(file, encoding="utf-8") as f:
     y = yaml.safe_load(f)
 wrong = [p["id"] for p, q in zip(y["programs"], read["programs"], strict=True) if expected(p) != q]
-if [list(c) for c in y["categories"].items()] != read["categories"] or y["catalog-name"] != read["catalog-name"]:
+if [list(c) for c in y["categories"].items()] != read["categories"] or any(y[k] != read[k] for k in ("catalog-id", "catalog-name")):
     wrong.append("(the catalog's own keys)")
 print(f"{len(read['programs'])} programs, {len(wrong)} differ", *wrong)
 sys.exit(bool(wrong))

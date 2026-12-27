@@ -7,11 +7,12 @@
 #include <QStackedWidget>
 #include <utility>
 
+#include "Settings.hpp"
 #include "SourceView.hpp"
 #include "Text.hpp"
 #include "Theme.hpp"
 
-DetailPanel::DetailPanel(QWidget* parent) : Panel({}, parent) {
+DetailPanel::DetailPanel(const Settings& settings, QWidget* parent) : Panel({}, parent), settings_(settings) {
     setAccessibleName("Program");
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(12, 20, 12, 12);
@@ -266,10 +267,11 @@ void DetailPanel::showMarks() {
     const Variant& v = variant();
     stars_->setRating(program_->rating);
     parts_->show(v.work);
-    count_->setText(!v.launched       ? "Never launched"
-                    : v.launched == 1 ? "Launched once"
-                    : v.launched == 2 ? "Launched twice"
-                                      : QString("Launched %1 times").arg(v.launched));
+    const int launches = settings_.launches(catalog_->id, program_->id, v.id);
+    count_->setText(!launches       ? "Never launched"
+                    : launches == 1 ? "Launched once"
+                    : launches == 2 ? "Launched twice"
+                                    : QString("Launched %1 times").arg(launches));
     tabbed_[Raw]->outdate();   // they are in the file
     if (tab_ == Raw) tabbed_[Raw]->open();
     if (note_->isModified()) return;   // being typed

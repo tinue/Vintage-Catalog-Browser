@@ -73,7 +73,6 @@ struct Variant {
     QList<Step> load;
     QStringList presets, files, tested;   // `files`: others that it needs, such as a module that a preset names
     QString knownProblem;
-    int launched = 0;
     Work work;
     QStringList own;   // the keys `authors` … `optional` that it replaces
     bool runsOn(const QString& machine) const { return needs.machines.contains(machine); }
@@ -104,7 +103,6 @@ struct Program {
     // How far the work on all its variants is.
     enum Status { New, Started, Todo, Done };
     Status status() const;
-    bool launched() const;   // any of them, ever
     bool hasProgram() const;   // any of them; else it only sets up a machine: "Preset only"
     bool operator==(const Program&) const = default;
 };
@@ -116,7 +114,7 @@ struct Category {
 
 struct Catalog {
     QString file;     // absolute, with '/'
-    QString name, description;
+    QString id, name, description;   // `id`: `catalog-id`
     QList<Category> categories;
     QList<Program> programs;
 

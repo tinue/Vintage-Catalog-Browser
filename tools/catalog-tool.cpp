@@ -73,14 +73,14 @@ static QJsonObject json(const Catalog& c) {
                 {"documents", documents(v.documents)}, {"authors", list(v.authors)}, {"language", list(v.language)},
                 {"homepage", v.homepage}, {"download", v.download}, {"source", v.source}, {"rights", v.rights}, {"requires", hardware(v.needs)}, {"optional", hardware(v.optional)},
                 {"load", load}, {"presets", list(v.presets)}, {"files", list(v.files)}, {"tested", list(v.tested)}, {"known-problem", v.knownProblem},
-                {"launched", v.launched}, {"work", work(v.work)}});
+                {"work", work(v.work)}});
         }
         programs.append(QJsonObject{{"id", p.id}, {"name", p.name}, {"tagline", p.tagline}, {"abstract", p.abstract},
             {"details", p.details}, {"instructions", p.instructions}, {"category", p.category},
             {"screenshots", pictures(p.screenshots)}, {"outputs", pictures(p.outputs)}, {"documents", documents(p.documents)},
             {"variants", variants}, {"rating", p.rating}});
     }
-    return {{"catalog-name", c.name}, {"description", c.description}, {"categories", categories}, {"programs", programs}};
+    return {{"catalog-id", c.id}, {"catalog-name", c.name}, {"description", c.description}, {"categories", categories}, {"programs", programs}};
 }
 
 int main(int argc, char** argv) {

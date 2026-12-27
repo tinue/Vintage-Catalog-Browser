@@ -6,6 +6,7 @@
 #include "Filter.hpp"
 #include "Form.hpp"
 #include "Marks.hpp"
+#include "Settings.hpp"
 
 class DetailPanel;
 class Dot;
@@ -22,7 +23,7 @@ class QStackedWidget;
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
-    explicit MainWindow(Emulator* emulator, QWidget* parent = nullptr);   // takes it over
+    MainWindow(Emulator* emulator, const QString& settings, QWidget* parent = nullptr);   // takes it over; the file
     // What was open the last time.
     void restore();
     // On failure the open catalog stays, and the reason is given.
@@ -63,13 +64,15 @@ private:
     void showNone(bool favorites);
     void setReading(bool on);
 
+    struct Launched { QString catalog, program, variant; };
     Emulator* emulator_;
+    Settings settings_;
     CatalogFile open_;
     Filter filter_;
     QString selected_;
     bool wall_ = false, reading_ = false;
     std::optional<marks::Change> unsaved_;
-    QHash<QString, marks::Change> launches_;   // by the preset given to the emulator
+    QHash<QString, Launched> launches_;   // by the preset given to the emulator
     QByteArray browsing_;   // the window's place before it became the reader
 
     QMenu* recent_;

@@ -14,7 +14,7 @@ public:
     explicit FilterPanel(QWidget* parent = nullptr);
     void setCatalog(const Catalog* c);
     // Shows it, with the counts it leads to.
-    void show(const Filter& f);
+    void show(const Filter& f, const Filter::Launched& launched);
 
 signals:
     void changed(const Filter& f);   // by the user; `search` is as it was shown

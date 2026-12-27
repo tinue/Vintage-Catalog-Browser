@@ -8,6 +8,7 @@
 #include "Preset.hpp"
 #include "Widgets.hpp"
 
+class Settings;
 class QComboBox;
 class QLineEdit;
 class QStackedWidget;
@@ -18,7 +19,7 @@ class DetailPanel : public Panel {
 public:
     enum Tab { About, Instructions, Source, Preset, Manual, Setup, Raw };
     static constexpr int kTabs = 7;
-    explicit DetailPanel(QWidget* parent = nullptr);
+    explicit DetailPanel(const Settings& settings, QWidget* parent = nullptr);
     // All the names of the tabs can be read, however small the window is.
     static constexpr int kTightTabs = 590;
     void setCatalog(const Catalog* c) { catalog_ = c; program_ = nullptr; }
@@ -76,6 +77,7 @@ private:
     void showVariant();
     void showLaunch();
     void showButtons();
+    const Settings& settings_;   // the launches
     const Catalog* catalog_ = nullptr;
     const Program* program_ = nullptr;
     QString filterMachine_;

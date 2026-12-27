@@ -16,7 +16,7 @@ int main(int argc, char** argv) {
     QApplication::setWindowIcon(QIcon(":/vintage-catalog-browser.png"));
 #endif
     theme::apply(app);
-    MainWindow w(Emulator::create(nullptr));
+    MainWindow w(Emulator::create(nullptr), Settings::place());
     w.restore();
     w.show();
     return QApplication::exec();

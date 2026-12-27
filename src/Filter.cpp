@@ -26,7 +26,7 @@ bool Filter::isOf(const Program& p, Kind kind) {
     return true;
 }
 
-bool Filter::passes(const Program& p, Skip skip) const {
+bool Filter::passes(const Program& p, const Launched& launched, Skip skip) const {
     const auto any = [&](auto&& test) { return std::any_of(p.variants.begin(), p.variants.end(), test); };
     if (skip != Category && !category.isEmpty() && (category == kFavorites ? !p.favorite() : p.category != category)) return false;
     if (skip != Machine && !machine.isEmpty() && !any([&](const Variant& v) { return v.runsOn(machine); })) return false;
@@ -36,17 +36,17 @@ bool Filter::passes(const Program& p, Skip skip) const {
     if (pictures && !any([&](const Variant& v) { return !p.pictures(v).isEmpty(); })) return false;
     if (help && !any([&](const Variant& v) { return !p.instructionsOf(v).isEmpty() || !p.papers(v).isEmpty(); })) return false;
     if (sound && !any([](const Variant& v) { return v.knownProblem.isEmpty(); })) return false;
-    if (neverLaunched && p.launched()) return false;
+    if (neverLaunched && launched.contains(p.id)) return false;
     if (ownPreset && !any([](const Variant& v) { return !v.presets.isEmpty(); })) return false;
     if (rating == kNotRated ? p.rating > 0 : p.rating < rating) return false;
     if (status && p.status() != *status) return false;
     return found(p, search);
 }
 
-QList<const Program*> Filter::apply(const Catalog& c) const {
+QList<const Program*> Filter::apply(const Catalog& c, const Launched& launched) const {
     QList<const Program*> all;
     for (const Program& p : c.programs)
-        if (passes(p)) all += &p;
+        if (passes(p, launched)) all += &p;
     QCollator order{QLocale(QLocale::German)};
     order.setNumericMode(true);
     order.setCaseSensitivity(Qt::CaseInsensitive);
@@ -54,28 +54,28 @@ QList<const Program*> Filter::apply(const Catalog& c) const {
     return all;
 }
 
-QHash<QString, int> Filter::perCategory(const Catalog& c) const {
+QHash<QString, int> Filter::perCategory(const Catalog& c, const Launched& launched) const {
     QHash<QString, int> n;
     for (const Program& p : c.programs)
-        if (passes(p, Category)) {
+        if (passes(p, launched, Category)) {
             ++n[p.category], ++n[QString()];
             if (p.favorite()) ++n[kFavorites];
         }
     return n;
 }
 
-QHash<Filter::Kind, int> Filter::perKind(const Catalog& c) const {
+QHash<Filter::Kind, int> Filter::perKind(const Catalog& c, const Launched& launched) const {
     QHash<Kind, int> n;
     for (const Program& p : c.programs)
-        if (passes(p, Type))
+        if (passes(p, launched, Type))
             for (const Kind k : {Any, WithProgram, Basic, Code, PresetOnly}) n[k] += isOf(p, k);
     return n;
 }
 
-QHash<QString, int> Filter::perMachine(const Catalog& c) const {
+QHash<QString, int> Filter::perMachine(const Catalog& c, const Launched& launched) const {
     QHash<QString, int> n;
     for (const Program& p : c.programs) {
-        if (!passes(p, Machine)) continue;
+        if (!passes(p, launched, Machine)) continue;
         QStringList machines;
         for (const Variant& v : p.variants) machines += v.needs.machines;
         machines.removeDuplicates();

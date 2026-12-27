@@ -15,9 +15,12 @@ can be loaded, Launch is off and the line below the button says why. Launching w
 - **Rating**: click a star; click the same one again to take the rating away. Programs with 5 stars are the *Favorites*.
 - **Work status**: the four buttons below Launch say how far launch, program, documentation and pictures are, and the
   line below them takes a note. The list shows the status of the whole program.
-- **Launches** are counted when Calc-U-1600 has opened the program.
 
 If the file can't be written, the window says so. Launching still works.
+
+**Launches** are counted when the emulator has opened the program. Launching never changes the catalog file: the count is in
+the browser's settings, `~/Library/Application Support/Vintage-Catalog-Browser/Vintage-Catalog-Browser.ini`, together with the
+recent catalogs and the window's place. It belongs to the catalog's `catalog-id`, so it stays when you move the file.
 
 **The menus** have everything that the buttons do: *View* changes between list, displays and the tabs, *Program* launches,
 edits and rates the program that is shown.
@@ -112,7 +115,7 @@ the JSON schema and `check_catalog.py`, which checks a catalog.
 | `tools/run_presets.py CALCU FOLDER` | Runs these presets in Calc-U's command line harness and lists errors |
 | `CATALOG_FILE=CATALOG build/CatalogTest editsARealCatalog` | Edits every program of the catalog in memory and checks that nothing else changes. `CATALOG_PART=0/6` to `5/6` split it, to run at the same time |
 | `CATALOG_FILE=CATALOG CATALOG_SHOTS=FOLDER QT_QPA_PLATFORM=cocoa build/WindowTest shots` | Saves pictures of the window, light and dark. `CATALOG_LOOK=light` or `dark` for one of them |
-| `CATALOG_FILE=CATALOG CATALOG_LAUNCH=1 QT_QPA_PLATFORM=cocoa build/WindowTest reallyLaunches` | Launches two programs in the installed Calc-U-1600; quit it at the end. It counts these launches in the catalog |
+| `CATALOG_FILE=CATALOG CATALOG_LAUNCH=1 QT_QPA_PLATFORM=cocoa build/WindowTest reallyLaunches` | Launches two programs in the installed Calc-U-1600; quit it at the end. |
 
 ## License
 

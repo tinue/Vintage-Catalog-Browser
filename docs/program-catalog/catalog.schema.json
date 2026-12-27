@@ -3,10 +3,11 @@
   "title": "Vintage program catalog, format-version 1 (draft)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "format-version", "catalog-name", "programs"],
+  "required": ["format", "format-version", "catalog-id", "catalog-name", "programs"],
   "properties": {
     "format": {"const": "vintage-program-catalog"},
     "format-version": {"const": 1},
+    "catalog-id": {"$ref": "#/$defs/id"},
     "catalog-name": {"$ref": "#/$defs/line"},
     "description": {"$ref": "#/$defs/line"},
     "categories": {
@@ -32,8 +33,7 @@
         {"required": ["requires", "load"], "not": {"required": ["variants"]}},
         {
           "required": ["variants"],
-          "not": {"anyOf": [{"required": ["load"]}, {"required": ["presets"]}, {"required": ["files"]}, {"required": ["tested"]}, {"required": ["known-problem"]},
-                            {"required": ["launched"]}, {"required": ["work"]}]}
+          "not": {"anyOf": [{"required": ["load"]}, {"required": ["presets"]}, {"required": ["files"]}, {"required": ["tested"]}, {"required": ["known-problem"]}, {"required": ["work"]}]}
         }
       ],
       "properties": {
@@ -61,7 +61,6 @@
         "tested": {"$ref": "#/$defs/tested"},
         "known-problem": {"$ref": "#/$defs/line"},
         "rating": {"type": "integer", "minimum": 1, "maximum": 5},
-        "launched": {"$ref": "#/$defs/launched"},
         "work": {"$ref": "#/$defs/work"},
         "variants": {
           "type": "array",
@@ -124,7 +123,6 @@
               "known-problem": {
                 "$ref": "#/$defs/line"
               },
-              "launched": {"$ref": "#/$defs/launched"},
               "work": {"$ref": "#/$defs/work"}
             }
           }
@@ -138,7 +136,6 @@
       "uniqueItems": true,
       "items": {"enum": ["emulator", "hardware"]}
     },
-    "launched": {"type": "integer", "minimum": 0},
     "state": {"enum": ["ok", "todo", "fixed", "given-up"]},
     "work": {
       "type": "object",

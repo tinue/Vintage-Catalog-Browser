@@ -1,7 +1,5 @@
 #include "Marks.hpp"
 
-#include <climits>
-
 #include "Format.hpp"
 
 bool marks::apply(Catalog& catalog, const Change& c) {
@@ -13,8 +11,7 @@ bool marks::apply(Catalog& catalog, const Change& c) {
         }
         for (Variant& v : p.variants) {
             if (v.id != c.variant) continue;
-            if (c.what == Change::Launch) v.launched += v.launched < INT_MAX;
-            else if (c.what == Change::State) v.work.parts[c.part] = c.state;
+            if (c.what == Change::State) v.work.parts[c.part] = c.state;
             else v.work.note = c.note;
             return true;
         }
@@ -22,19 +19,14 @@ bool marks::apply(Catalog& catalog, const Change& c) {
     return false;
 }
 
-// What is to be written, for a catalog in which the change is made.
-static edits::Change written(const Catalog& then, const marks::Change& c) {
+// What is to be written.
+static edits::Change written(const marks::Change& c) {
     using marks::Change;
     edits::Change e{c.program, c.what == Change::Rating ? QString() : c.variant, {}, {}};
     switch (c.what) {
         case Change::Rating:
             e.key = {"rating"};
             if (c.stars) e.value = edits::number(c.stars);
-            break;
-        case Change::Launch:
-            e.key = {"launched"};
-            for (const Variant& v : then.find(c.program)->variants)
-                if (v.id == c.variant) e.value = edits::number(v.launched);
             break;
         case Change::State:
             e.key = {"work", format::kParts[c.part]};
@@ -52,6 +44,6 @@ edits::Changes marks::changes(const Change& c) {
     return [c](const Catalog& now) -> std::optional<QList<edits::Change>> {
         Catalog then = now;
         if (!apply(then, c)) return {};
-        return QList{written(then, c)};
+        return QList{written(c)};
     };
 }

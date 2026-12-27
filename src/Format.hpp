@@ -44,6 +44,7 @@ QString stateName(Work::State s);   // empty: unchecked, which has no name
 std::optional<Work::State> stateOf(const QString& name);
 
 // ── Other values ──────────────────────────────────────────────────────────
+bool isId(const QString& s);
 inline constexpr int kTagline = 80;   // characters
 inline constexpr const char* kTested[] = {"emulator", "hardware"};
 extern const QStringList kPapers;     // the suffixes of files that `documents` may name

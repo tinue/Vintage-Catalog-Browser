@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QHash>
+#include <QSet>
 #include <optional>
 
 #include "Catalog.hpp"
@@ -19,14 +20,16 @@ struct Filter {
     std::optional<Program::Status> status;
     bool operator==(const Filter&) const = default;
 
+    // `launched`: the IDs of the programs that ever were (Settings).
+    using Launched = QSet<QString>;
     enum Skip { Nothing, Category, Machine, Type };   // left out for the counts of that very filter
-    bool passes(const Program& p, Skip skip = Nothing) const;
+    bool passes(const Program& p, const Launched& launched, Skip skip = Nothing) const;
     // Those that pass, by name.
-    QList<const Program*> apply(const Catalog& c) const;
+    QList<const Program*> apply(const Catalog& c, const Launched& launched) const;
     // How many programs each category, machine or kind would show; "" is all categories.
-    QHash<QString, int> perCategory(const Catalog& c) const;
-    QHash<QString, int> perMachine(const Catalog& c) const;
-    QHash<Kind, int> perKind(const Catalog& c) const;
+    QHash<QString, int> perCategory(const Catalog& c, const Launched& launched) const;
+    QHash<QString, int> perMachine(const Catalog& c, const Launched& launched) const;
+    QHash<Kind, int> perKind(const Catalog& c, const Launched& launched) const;
 
 private:
     static bool isOf(const Program& p, Kind kind);

@@ -16,7 +16,6 @@
 #include <QMessageBox>
 #include <QScreen>
 #include <QScrollBar>
-#include <QSettings>
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QStatusBar>
@@ -36,7 +35,8 @@
 
 static constexpr QSize kSmallest{1020, 640}, kSmallestReader{400, 480};
 
-MainWindow::MainWindow(Emulator* emulator, QWidget* parent) : QMainWindow(parent), emulator_(emulator) {
+MainWindow::MainWindow(Emulator* emulator, const QString& settings, QWidget* parent)
+    : QMainWindow(parent), emulator_(emulator), settings_(settings) {
     emulator_->setParent(this);
     setWindowTitle(text::kTitle);
     auto* central = new QWidget;
@@ -122,7 +122,7 @@ MainWindow::MainWindow(Emulator* emulator, QWidget* parent) : QMainWindow(parent
     wallRows->addWidget(rest_);
     columns->addWidget(wallPanel_, 1);
 
-    detail_ = new DetailPanel;
+    detail_ = new DetailPanel(settings_);
     columns->addWidget(detail_, 5);
     pages_->addWidget(browse);
     all->addWidget(pages_, 1);
@@ -173,7 +173,11 @@ MainWindow::MainWindow(Emulator* emulator, QWidget* parent) : QMainWindow(parent
     connect(detail_, &DetailPanel::marked, this, &MainWindow::mark);
     connect(detail_, &DetailPanel::retried, this, [this] { if (unsaved_) mark(marks::Change(*unsaved_)); });
     connect(emulator_, &Emulator::opened, this, [this](const QString& preset) {
-        if (const auto it = launches_.constFind(preset); it != launches_.cend()) mark(marks::Change(*it));
+        const auto it = launches_.constFind(preset);
+        if (it == launches_.cend()) return;
+        if (!settings_.countLaunch(it->catalog, it->program, it->variant))
+            detail_->setProblem("The launch was not counted: " + paths::shown(settings_.path()) + " can't be written.");
+        showChanged();
     });
     connect(emulator_, &Emulator::changed, this, &MainWindow::showEmulator);
     connect(emulator_, &Emulator::failed, detail_, [this](const QString& why) { detail_->setProblem("Calc-U-1600 could not be started: " + why); });
@@ -315,13 +319,13 @@ void MainWindow::showActions() {
 
 void MainWindow::showRecent() {
     recent_->clear();
-    const QStringList files = QSettings().value("catalogs/recent").toStringList();
+    const QStringList files = settings_.recent();
     for (const QString& f : files) recent_->addAction(paths::shown(f), this, [this, f] { openOrTell(f); });
     recent_->setEnabled(!files.isEmpty());
     if (files.isEmpty()) return;
     recent_->addSeparator();
     recent_->addAction("&Clear Menu", this, [this] {
-        QSettings().remove("catalogs/recent");
+        settings_.forgetRecent();
         QTimer::singleShot(0, this, &MainWindow::showRecent);   // not while its own action runs
     });
 }
@@ -378,26 +382,20 @@ void MainWindow::take(CatalogFile f) {
     if (reading_ && !open_.catalog.find(selected_)) setReading(false);
     showPrograms();
 
-    QSettings s;
-    QStringList recent = s.value("catalogs/recent").toStringList();
-    recent.removeAll(open_.catalog.file);
-    recent.prepend(open_.catalog.file);
-    s.setValue("catalogs/recent", recent.mid(0, 10));
-    s.setValue("catalogs/last", open_.catalog.file);
+    settings_.opened(open_.catalog.file);
     // Not now: one of its actions may be what was chosen.
     QTimer::singleShot(0, this, &MainWindow::showRecent);
 }
 
 void MainWindow::restore() {
-    QSettings s;
-    restoreGeometry(s.value("window/geometry").toByteArray());
-    const QString last = s.value("catalogs/last").toString();
+    restoreGeometry(settings_.geometry());
+    const QString last = settings_.last();
     if (!last.isEmpty()) QTimer::singleShot(0, this, [this, last] { openOrTell(last); });
 }
 
 void MainWindow::setFilter(const Filter& f) {
     // For another machine other editions are shown.
-    if (f.machine != filter_.machine && !detail_->leave()) return filterPanel_->show(filter_);
+    if (f.machine != filter_.machine && !detail_->leave()) return filterPanel_->show(filter_, settings_.launched(open_.catalog.id));
     filter_ = f;
     showPrograms();
 }
@@ -407,8 +405,8 @@ void MainWindow::showPrograms() {
         const QSignalBlocker quiet(search_);
         search_->setText(filter_.search);
     }
-    filterPanel_->show(filter_);
-    const QList<const Program*> found = filter_.apply(open_.catalog);
+    filterPanel_->show(filter_, settings_.launched(open_.catalog.id));
+    const QList<const Program*> found = filter_.apply(open_.catalog, settings_.launched(open_.catalog.id));
     QList<const Program*> displays;
     for (const Program* p : found)
         if (!ProgramModel::displayOf(open_.catalog, *p, filter_.machine).isEmpty()) displays += p;
@@ -443,7 +441,7 @@ void MainWindow::showNone(bool favorites) {
 }
 
 void MainWindow::mark(const marks::Change& c) {
-    static const char* const names[] = {"Rating", "Launch count", "", "Note"};
+    static const char* const names[] = {"Rating", "", "Note"};
     CatalogFile now;
     QString error;
     if (!open_.save(marks::changes(c), &now, &error)) {
@@ -469,8 +467,8 @@ void MainWindow::mark(const marks::Change& c) {
 
 // After a mark: the list only moves if other programs pass the filter now.
 void MainWindow::showChanged() {
-    if (filter_.apply(open_.catalog) == model_->programs()) {
-        filterPanel_->show(filter_);
+    if (filter_.apply(open_.catalog, settings_.launched(open_.catalog.id)) == model_->programs()) {
+        filterPanel_->show(filter_, settings_.launched(open_.catalog.id));
         list_->viewport()->update();
         detail_->showMarks();
         return;
@@ -598,7 +596,7 @@ void MainWindow::launch() {
         return detail_->setProblem("The preset could not be written: " + error);
     if (!reading_) setReading(true);
     detail_->setProblem({});
-    launches_[file] = detail_->change(marks::Change::Launch);
+    launches_[file] = {open_.catalog.id, detail_->program()->id, detail_->variant().id};
     emulator_->open(file);
 }
 
@@ -639,6 +637,6 @@ void MainWindow::changeEvent(QEvent* e) {
 void MainWindow::closeEvent(QCloseEvent* e) {
     if (!detail_->leave()) return e->ignore();
     detail_->commitNote();
-    QSettings().setValue("window/geometry", browsing_.isEmpty() ? saveGeometry() : browsing_);
+    settings_.setGeometry(browsing_.isEmpty() ? saveGeometry() : browsing_);
     QMainWindow::closeEvent(e);
 }

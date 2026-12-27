@@ -14,6 +14,7 @@
 #include "Marks.hpp"
 #include "Paths.hpp"
 #include "Preset.hpp"
+#include "Settings.hpp"
 #include "TextFile.hpp"
 
 class CatalogTest : public QObject {
@@ -29,7 +30,7 @@ class CatalogTest : public QObject {
     Catalog only(const QByteArray& load, const QString& machine = "PC-1600", const QByteArray& needs = {}) const {
         Catalog one;
         QString error;
-        const QByteArray text = "format: vintage-program-catalog\nformat-version: 1\ncatalog-name: T\ncategories:\n  a: A\nprograms:\n  - id: x\n    name: X\n    tagline: x\n    abstract: x\n"
+        const QByteArray text = "format: vintage-program-catalog\nformat-version: 1\ncatalog-id: t\ncatalog-name: T\ncategories:\n  a: A\nprograms:\n  - id: x\n    name: X\n    tagline: x\n    abstract: x\n"
                                 "    category: a\n    requires:\n      machines: [" + machine.toUtf8() + "]\n" + needs + "    load:\n" + load;
         if (!Catalog::parse(text, fx.file(), &one, &error)) qFatal("%s", qPrintable(error));
         return one;
@@ -38,9 +39,9 @@ class CatalogTest : public QObject {
         const Catalog one = only(load, machine, needs);
         return preset::plan(one, one.programs[0], one.programs[0].variants[0], machine);
     }
-    static QStringList ids(const Catalog& c, const Filter& f) {
+    static QStringList ids(const Catalog& c, const Filter& f, const Filter::Launched& launched = {}) {
         QStringList s;
-        for (const Program* p : f.apply(c)) s += p->id;
+        for (const Program* p : f.apply(c, launched)) s += p->id;
         return s;
     }
 
@@ -98,9 +99,9 @@ private slots:
         QCOMPARE(ids(f), QStringList({"snake"}));
         f = {};
         f.category = "tools";
-        QCOMPARE(f.perCategory(c).value(""), 3);
-        QCOMPARE(f.perCategory(c).value("games"), 1);
-        QCOMPARE(f.perMachine(c).value("PC-1500"), 1);
+        QCOMPARE(f.perCategory(c, {}).value(""), 3);
+        QCOMPARE(f.perCategory(c, {}).value("games"), 1);
+        QCOMPARE(f.perMachine(c, {}).value("PC-1500"), 1);
         f.sound = true;
         QCOMPARE(ids(f), QStringList({"disk"}));
         f = {};
@@ -113,26 +114,53 @@ private slots:
     }
     void readsMarks() {
         QByteArray t = Fixture::text();
-        t.replace("    tested: [emulator]\n", "    tested: [emulator]\n    rating: 5\n    launched: 3\n    work: { launch: ok, note: 'a: b' }\n");
+        t.replace("    tested: [emulator]\n", "    tested: [emulator]\n    rating: 5\n    work: { launch: ok, note: 'a: b' }\n");
         Catalog m;
         QString error;
         QVERIFY2(Catalog::parse(t, fx.file(), &m, &error), qPrintable(error));
         const Program& p = *m.find("snake");
         QCOMPARE(p.rating, 5);
-        QCOMPARE(p.variants[0].launched, 3);
         QCOMPARE(p.variants[0].work.parts[Work::Launch], Work::Ok);
         QCOMPARE(p.variants[0].work.note, "a: b");
         QCOMPARE(p.status(), Program::Started);
-        QVERIFY(p.launched());
-        for (const char* bad : {"rating: 6", "rating: 0", "work: { launch: done }", "work: { sound: ok }", "launched: -1"}) {
+        for (const char* bad : {"rating: 6", "rating: 0", "work: { launch: done }", "work: { sound: ok }", "launched: 1"}) {
             QByteArray u = Fixture::text();
             u.replace("    tested: [emulator]\n", QByteArray("    ") + bad + "\n");
             QVERIFY2(!Catalog::parse(u, fx.file(), &m, &error), bad);
         }
         // With variants, they stand in these
         QByteArray u = Fixture::text();
-        u.replace("    variants:\n", "    launched: 1\n    variants:\n");
+        u.replace("    variants:\n", "    work: { launch: ok }\n    variants:\n");
         QVERIFY(!Catalog::parse(u, fx.file(), &m, &error));
+    }
+    void needsAnIdOfTheCatalog() {
+        Catalog m;
+        QString error;
+        for (const char* id : {"", "catalog-id: A b\n", "catalog-id: a.b\n"}) {
+            QVERIFY2(!Catalog::parse(Fixture::text().replace("catalog-id: test\n", id), fx.file(), &m, &error), id);
+            QVERIFY2(error.contains("catalog-id"), qPrintable(error));
+        }
+        QCOMPARE(c.id, "test");
+    }
+    void countsLaunches() {
+        const QString file = fx.at("folder/of its own/settings.ini");
+        {
+            Settings s(file);
+            QCOMPARE(s.launches("a", "x", {}), 0);
+            QVERIFY(s.launched("a").isEmpty());
+            QVERIFY(s.countLaunch("a", "x", {}) && s.countLaunch("a", "x", {}) && s.countLaunch("a", "y", "big") && s.countLaunch("b", "x", {}));
+        }
+        const Settings s(file);
+        QCOMPARE(s.launches("a", "x", {}), 2);
+        QCOMPARE(s.launches("a", "y", "big"), 1);
+        QCOMPARE(s.launches("a", "y", "small"), 0);
+        QCOMPARE(s.launches("b", "x", {}), 1);
+        QCOMPARE(s.launched("a"), Filter::Launched({"x", "y"}));
+        QCOMPARE(s.launched("b"), Filter::Launched({"x"}));
+        QFile text(file);
+        QVERIFY(text.open(QIODevice::ReadOnly));
+        const QByteArray t = text.readAll();
+        QVERIFY2(t.contains("[launched]") && t.contains("a.x=2") && t.contains("a.y.big=1"), t);
     }
     void status() {
         Program p = *c.find("disk");
@@ -148,13 +176,12 @@ private slots:
         Catalog m = c;
         m.programs[0].rating = 5;
         m.programs[1].rating = 3;
-        m.programs[1].variants[1].launched = 1;
         m.programs[2].variants[0].work.parts[0] = Work::Todo;
         const auto ids = [&](const Filter& f) { return CatalogTest::ids(m, f); };
         Filter f;
         f.category = Filter::kFavorites;
         QCOMPARE(ids(f), QStringList({"snake"}));
-        QCOMPARE(f.perCategory(m).value(Filter::kFavorites), 1);
+        QCOMPARE(f.perCategory(m, {}).value(Filter::kFavorites), 1);
         f = {};
         f.rating = 3;
         QCOMPARE(ids(f), QStringList({"disk", "snake"}));
@@ -162,7 +189,7 @@ private slots:
         QCOMPARE(ids(f), QStringList({"byhand"}));
         f = {};
         f.neverLaunched = true;
-        QCOMPARE(ids(f), QStringList({"byhand", "snake"}));
+        QCOMPARE(CatalogTest::ids(m, f, {"disk"}), QStringList({"byhand", "snake"}));
         f = {};
         f.status = Program::Todo;
         QCOMPARE(ids(f), QStringList({"byhand"}));
@@ -187,26 +214,22 @@ private slots:
             return Change{Change::Note, p, v, 0, {}, {}, marks::line(s)};
         };
         change({Change::Rating, "snake", {}, 4, {}, {}, {}});
-        change({Change::Launch, "snake", {}, 0, {}, {}, {}});
-        change({Change::Launch, "snake", {}, 0, {}, {}, {}});
         change(state("snake", {}, Work::Pictures, Work::Ok));
         change(note("snake", {}, "Explain: the #1"));
         change(state("snake", {}, Work::Launch, Work::GivenUp));
-        QVERIFY2(t.contains("    launched: 2\n    work:\n      launch: given-up\n      pictures: ok\n      note: 'Explain: the #1'\n    # How it starts\n    load:   # steps\n"), t);
+        QVERIFY2(t.contains("    work:\n      launch: given-up\n      pictures: ok\n      note: 'Explain: the #1'\n    # How it starts\n    load:   # steps\n"), t);
         QVERIFY(t.contains("    rating: 4\n"));
         change({Change::Rating, "disk", {}, 5, {}, {}, {}});
-        change({Change::Launch, "disk", "big", 0, {}, {}, {}});
         change(state("disk", "big", Work::Program, Work::Todo));
-        QVERIFY2(t.contains("          ram: 80\n        launched: 1\n        work:\n          program: todo\n        load:\n"), t);
+        QVERIFY2(t.contains("          ram: 80\n        work:\n          program: todo\n        load:\n"), t);
         QVERIFY(t.contains("    rating: 5\n    variants:\n"));
-        // All taken away again but for the launches
+        // All taken away again
         change({Change::Rating, "snake", {}, 0, {}, {}, {}});
         change({Change::Rating, "disk", {}, 0, {}, {}, {}});
         change(state("snake", {}, Work::Launch, Work::Unchecked));
         change(state("snake", {}, Work::Pictures, Work::Unchecked));
         change(note("snake", {}, ""));
         change(state("disk", "big", Work::Program, Work::Unchecked));
-        t.replace("    launched: 2\n", "").replace("        launched: 1\n", "");
         QCOMPARE(t, original);
     }
     void writesMarksInOtherLayouts() {
@@ -506,7 +529,7 @@ private slots:
     }
     void typesOfPrograms() {
         const auto counts = [](const Catalog& c) {
-            const auto n = Filter().perKind(c);
+            const auto n = Filter().perKind(c, {});
             return QList<int>{n.value(Filter::Any), n.value(Filter::WithProgram), n.value(Filter::Basic), n.value(Filter::Code), n.value(Filter::PresetOnly)};
         };
         const Catalog typed = only("      - type: 10 GRAPH\n        mode: pro\n      - type: '20 END'\n        mode: pro\n      - type: RUN\n        mode: run\n");
@@ -520,10 +543,10 @@ private slots:
         QCOMPARE(counts(both), QList<int>({1, 1, 0, 1, 0}));
         Filter own;
         own.ownPreset = true;
-        QVERIFY(own.apply(both).isEmpty());
+        QVERIFY(own.apply(both, {}).isEmpty());
         Catalog with = both;
         with.programs[0].variants[0].presets += "a.pc1600";
-        QCOMPARE(own.apply(with).size(), 1);
+        QCOMPARE(own.apply(with, {}).size(), 1);
         QVERIFY(own != Filter());
     }
     void presetOfBasic() {
