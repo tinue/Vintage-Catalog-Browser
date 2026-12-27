@@ -1,0 +1,27 @@
+# Release configuration for ReleaseIt's `release` command
+# (https://github.com/tinue/ReleaseIt).
+#
+# Only for the Mac so far, and built on this Mac: packaging/macos/make-dmg.sh makes the DMG, Developer-ID-signed,
+# notarized and stapled. It says what it needs.
+#
+#   release --local    build it and install it in /Applications; nothing goes to GitHub
+#   release            the same, and publish it as the GitHub pre-release v0.9.0-pre
+
+name: Sharp-Catalog-Browser
+
+version:
+  preset: cmake   # set(APP_VERSION "…") in CMakeLists.txt
+
+checks:
+  - release winscan   # code that is likely to break on Windows (ReleaseIt's README): fix it, or `// windows: ok, <why>`
+  - cmake -B build -G Ninja && cmake --build build
+  - ctest --test-dir build -j 2 --output-on-failure
+
+# `release` and `release --rc` install the DMG's app in /Applications (ReleaseIt's default).
+# Linux and Windows, later: a `kind: github-dispatch` step beside this one.
+build:
+  - kind: commands
+    run: [packaging/macos/make-dmg.sh]
+    assets: ["build/release/dmg/*.dmg"]
+
+local_build: [packaging/macos/make-dmg.sh --install]

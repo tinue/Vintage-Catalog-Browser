@@ -4,7 +4,9 @@
 #   ctest --test-dir build
 cmake_minimum_required(VERSION 3.21)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "15.8" CACHE STRING "Minimum macOS version")
-project(SharpCatalogBrowser VERSION 0.1.0 LANGUAGES CXX)
+# The version; ReleaseIt (release.yaml) reads and raises it here
+set(APP_VERSION "0.9.0")
+project(SharpCatalogBrowser VERSION ${APP_VERSION} LANGUAGES CXX)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
@@ -16,7 +18,8 @@ if(APPLE)
 endif()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Test)
+# Svg: for the plugin that reads SVG pictures in instructions. macdeployqt packs it only if the app links the module.
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Svg Test)
 # Shows a manual inside the window. Without it, it only opens in the system's viewer.
 find_package(Qt6 QUIET OPTIONAL_COMPONENTS PdfWidgets)
 qt_standard_project_setup()
@@ -58,7 +61,7 @@ add_library(browser STATIC
   src/DetailPanel.cpp  src/DetailPanel.hpp   # one program, and Launch
   src/Emulator.hpp                           # Calc-U-1600
   src/MainWindow.cpp   src/MainWindow.hpp)
-target_link_libraries(browser PUBLIC catalog Qt6::Widgets)
+target_link_libraries(browser PUBLIC catalog Qt6::Widgets Qt6::Svg)
 if(APPLE)
   target_sources(browser PRIVATE src/Emulator.mm)
   set_source_files_properties(src/Emulator.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)

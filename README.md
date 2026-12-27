@@ -72,6 +72,19 @@ ctest --test-dir build
 open build/Sharp-Catalog-Browser.app
 ```
 
+## Release
+
+With [ReleaseIt](https://github.com/tinue/ReleaseIt); `release.yaml` is its configuration. For macOS on Apple Silicon only
+so far, built on the Mac itself.
+
+| Command | What it does |
+|---|---|
+| `release --local` | Builds the app, signs and notarizes it and installs it in `/Applications`. Nothing goes to GitHub |
+| `release` | Runs the tests, does the same and publishes the DMG as a pre-release on GitHub |
+| `packaging/macos/make-dmg.sh --no-notarize` | Makes the DMG only, signed: to try the packaging |
+
+The app runs on the macOS that its Qt was built for, and later. Homebrew's Qt is for the macOS of the Mac that builds.
+
 ## The catalog format
 
 [docs/program-catalog/catalog-format.md](docs/program-catalog/catalog-format.md) is the specification. The folder also has
