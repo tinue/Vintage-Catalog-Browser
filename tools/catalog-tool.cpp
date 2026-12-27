@@ -71,7 +71,7 @@ static QJsonObject json(const Catalog& c) {
             variants.append(QJsonObject{{"id", v.id}, {"name", v.name}, {"tagline", v.tagline}, {"details", v.details},
                 {"instructions", v.instructions}, {"screenshots", pictures(v.screenshots)}, {"outputs", pictures(v.outputs)},
                 {"documents", documents(v.documents)}, {"authors", list(v.authors)}, {"language", list(v.language)},
-                {"source", v.source}, {"rights", v.rights}, {"requires", hardware(v.needs)}, {"optional", hardware(v.optional)},
+                {"homepage", v.homepage}, {"download", v.download}, {"source", v.source}, {"rights", v.rights}, {"requires", hardware(v.needs)}, {"optional", hardware(v.optional)},
                 {"load", load}, {"presets", list(v.presets)}, {"files", list(v.files)}, {"tested", list(v.tested)}, {"known-problem", v.knownProblem},
                 {"launched", v.launched}, {"work", work(v.work)}});
         }

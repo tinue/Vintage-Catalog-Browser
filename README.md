@@ -34,6 +34,12 @@ The steps of Launch decide this. An entry that loads no file but types numbered 
 **Source** shows these lines, but they are edited as steps in Setup. *With their own preset* finds the entries that name a
 preset file.
 
+## Authors and links
+
+**About** names the authors and where a program is from, as far as the catalog knows it. *Homepage*, *Download* and *From*
+open in your web browser when you click them. A program that was copied out of a post or typed in from a magazine has no
+*Download*; *From* then links to the post or names the magazine.
+
 ## Edit a program
 
 **Edit**, under the stars, opens a form for the tab you are in. **Save** (Cmd+S) writes it, **Cancel** gives it up. If you
@@ -41,7 +47,7 @@ go elsewhere with changes, the window asks first.
 
 | Tab | What you edit |
 |---|---|
-| About | Screenshots, name, tagline, description, category, authors and so on. For a program with editions, the form shows what belongs to all of them and what only to this one |
+| About | Screenshots, name, tagline, description, category, authors, links and so on. For a program with editions, the form shows what belongs to all of them and what only to this one |
 | Instructions | The text of the Markdown file. Without one, **Write instructions** makes a new file, **Link a file…** names one that is there |
 | Source | The text of the listing (`.bas`) or assembly source (`.asm`). Machine code and tokenized BASIC have no text to edit |
 | Preset | The text of the preset file. Setup names the files, adds and removes them. Launch uses a preset in place of the steps, so the two can differ. The other files that a preset needs, such as a module definition, are here too, only to read |

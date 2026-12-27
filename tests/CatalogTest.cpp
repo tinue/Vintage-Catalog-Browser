@@ -75,6 +75,7 @@ private slots:
         QTest::newRow("unknown key") << QByteArray("    instructions: snake.md") << QByteArray("    instruction: snake.md");
         QTest::newRow("version") << QByteArray("format-version: 1") << QByteArray("format-version: 99");
         QTest::newRow("step") << QByteArray("      - basic: snake.bas") << QByteArray("      - basci: snake.bas");
+        QTest::newRow("download") << QByteArray("    authors: [Ann]") << QByteArray("    download: Facebook");
     }
     void namesTheLine() {
         QFETCH(QByteArray, from);
@@ -389,7 +390,7 @@ private slots:
         QCOMPARE(names(format::kTested), values(defs["tested"]["items"]));
         QCOMPARE(format::kTagline, defs["tagline"]["maxLength"].toInt());
         const QJsonValue document = defs["documents"]["items"]["properties"];
-        const QRegularExpression paper(document["file"]["pattern"].toString()), url(document["url"]["pattern"].toString());
+        const QRegularExpression paper(document["file"]["pattern"].toString()), url(defs["url"]["pattern"].toString());
         for (const QString& s : format::kPapers + QStringList{"PDF", "doc", "gif"}) QCOMPARE(format::isPaper("a." + s), paper.match("a." + s).hasMatch());
         for (const QString s : {"https://a.b", "HTTP://a.b/c", "https://a", "ftp://a.b", "https://a.b c"}) QCOMPARE(format::isUrl(s), url.match(s).hasMatch());
     }

@@ -245,10 +245,18 @@ QList<Step> steps(Keys& k) {
     return all;
 }
 
+QString webAddress(Keys& k, const char* key) {
+    const QString s = k.text(key);
+    if (!s.isEmpty() && !format::isUrl(s)) refuse(*k.find(key), QString("%1: \"%2\" is not a web address").arg(key, s));
+    return s;
+}
+
 // The keys a variant replaces as a whole, and which of them are there.
 void replaceable(Keys& k, Variant& v) {
     if (const QStringList l = k.list("authors"); !l.isEmpty()) v.authors = l;
     if (const QStringList l = k.list("language"); !l.isEmpty()) v.language = l;
+    if (const QString s = webAddress(k, "homepage"); !s.isEmpty()) v.homepage = s;
+    if (const QString s = webAddress(k, "download"); !s.isEmpty()) v.download = s;
     if (const QString s = k.text("source"); !s.isEmpty()) v.source = s;
     if (const QString s = k.text("rights"); !s.isEmpty()) v.rights = s;
     if (const YamlNode* n = k.find("requires")) v.needs = hardware(*n, "requires");

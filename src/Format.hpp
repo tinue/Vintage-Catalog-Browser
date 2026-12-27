@@ -12,7 +12,7 @@ namespace format {
 // The keys of a program and of a variant, in the order in which new ones are put into an entry.
 extern const QList<QByteArray> kEntry;
 // Those that a variant replaces as a whole.
-inline constexpr const char* kReplaced[] = {"authors", "language", "source", "rights", "requires", "optional"};
+inline constexpr const char* kReplaced[] = {"authors", "language", "homepage", "download", "source", "rights", "requires", "optional"};
 
 // ── `requires` and `optional` ─────────────────────────────────────────────
 struct HardwareKey {

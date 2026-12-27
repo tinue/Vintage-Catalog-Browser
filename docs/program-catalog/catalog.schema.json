@@ -20,6 +20,7 @@
     "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
     "line": {"type": "string", "minLength": 1, "pattern": "^[^\\n]*$"},
     "text": {"type": "string", "minLength": 1},
+    "url": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s/]+\\.\\S+$"},
     "path": {"type": "string", "minLength": 1, "pattern": "^[^\\\\]+$"},
     "address": {"type": "integer", "minimum": 0, "maximum": 16777215},
     "names": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/line"}},
@@ -48,6 +49,8 @@
         "category": {"$ref": "#/$defs/id"},
         "authors": {"$ref": "#/$defs/names"},
         "language": {"$ref": "#/$defs/language"},
+        "homepage": {"$ref": "#/$defs/url"},
+        "download": {"$ref": "#/$defs/url"},
         "source": {"$ref": "#/$defs/line"},
         "rights": {"$ref": "#/$defs/line"},
         "requires": {"$ref": "#/$defs/requires"},
@@ -94,6 +97,8 @@
               "language": {
                 "$ref": "#/$defs/language"
               },
+              "homepage": {"$ref": "#/$defs/url"},
+              "download": {"$ref": "#/$defs/url"},
               "source": {
                 "$ref": "#/$defs/line"
               },
@@ -280,7 +285,7 @@
         "required": ["title"],
         "oneOf": [{"required": ["file"]}, {"required": ["url"]}],
         "properties": {
-          "url": {"type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s/]+\\.\\S+$"},
+          "url": {"$ref": "#/$defs/url"},
           "file": {"type": "string", "pattern": "^[^\\\\]+\\.([Pp][Dd][Ff]|[Mm][Dd]|[Tt][Xx][Tt]|[Pp][Nn][Gg]|[Jj][Pp][Ee]?[Gg])$"},
           "title": {"$ref": "#/$defs/line"},
           "language": {"$ref": "#/$defs/language"}

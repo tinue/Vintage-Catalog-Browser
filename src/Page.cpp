@@ -11,6 +11,7 @@
 #include <QTextFrame>
 #include <QUrl>
 
+#include "Format.hpp"
 #include "ManualView.hpp"
 #include "Markdown.hpp"
 #include "Paths.hpp"
@@ -82,6 +83,15 @@ public:
         text->setOpenExternalLinks(true);
         grid_->addWidget(label("small", theme::body(13), key), row, 0, Qt::AlignTop);
         grid_->addWidget(text, row, 1);
+    }
+    // A web address becomes a link that shows its host; anything else stays text.
+    void addSource(const QString& key, const QString& value) {
+        if (!format::isUrl(value)) return add(key, value);
+        const QUrl u(value);
+        QString host = u.host();
+        if (host.startsWith("www.")) host.remove(0, 4);
+        const QString to = u.toString(QUrl::FullyEncoded).toHtmlEscaped();
+        add(key, QString("<a href=\"%1\" title=\"%1\">%2</a>").arg(to, host.toHtmlEscaped()), Qt::RichText);
     }
 
 private:
@@ -191,11 +201,9 @@ protected:
         facts->add("Author", v.authors.join(", "));
         facts->add("Language", text::languages(v.language, ", "));
         facts->add(files.size() > 1 ? "Files" : "File", files.join("; "));
-        if (const QUrl u(v.source); u.scheme() == "http" || u.scheme() == "https") {
-            QString host = u.host();
-            if (host.startsWith("www.")) host.remove(0, 4);
-            facts->add("From", QString("<a href=\"%1\">%2</a>").arg(u.toString(QUrl::FullyEncoded).toHtmlEscaped(), host.toHtmlEscaped()), Qt::RichText);
-        } else facts->add("From", v.source);
+        facts->addSource("Homepage", v.homepage);
+        facts->addSource("Download", v.download);
+        facts->addSource("From", v.source);
         facts->add("Rights", v.rights);
         facts->add("Tested", testedInWords(v));
         rows_->addWidget(facts);

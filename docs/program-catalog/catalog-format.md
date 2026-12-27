@@ -1,6 +1,6 @@
 # Program catalog format
 
-> **Draft 7, 2026-12-27.** Open points: §9.
+> **Draft 8, 2026-12-27.** Open points: §9.
 
 A program catalog describes a collection of programs for Sharp pocket computers, so that software can browse it and
 load a program from it. It consists of:
@@ -55,9 +55,11 @@ it (§6.1). The name of a program stays as its author wrote it.
 | `instructions` | no | Path of the Markdown file (§6) |
 | `documents` | no | The program's own manual and other papers, usually PDF (§6.1) |
 | `category` | yes | A category ID |
-| `authors` | no | List of names |
+| `authors` | no | List of names (§3.5) |
 | `language` | no | Languages the program speaks: `[de]` |
-| `source` | no | Where it came from, a URL |
+| `homepage` | no | Web address of the program's own page, often its GitHub repository (§3.5) |
+| `download` | no | Web address where a reader can get the program (§3.5) |
+| `source` | no | Where the owner of the catalog got it, if `download` does not say so: a web address or words (§3.5) |
 | `rights` | no | One line for the reader; absent means unknown |
 | `requires` | yes | What it needs (§4) |
 | `optional` | no | What it can use besides (§4) |
@@ -89,7 +91,7 @@ plotter.
 | `id`, `name`, `load` | Required, the variant's own. `id` is unique within the program |
 | `tagline` | Optional: what is special about this variant. Shown beside the program's `tagline` |
 | `details`, `screenshots`, `outputs`, `instructions`, `documents` | Add to the program's |
-| `authors`, `language`, `source`, `rights`, `requires`, `optional` | Replace the program's as a whole |
+| `authors`, `language`, `homepage`, `download`, `source`, `rights`, `requires`, `optional` | Replace the program's as a whole |
 | `presets`, `files`, `tested`, `known-problem`, `launched`, `work` | The variant's own; with `variants`, the program has none |
 
 `rating` belongs to the program; a variant has none.
@@ -203,6 +205,26 @@ keys concerned and leaves every other line as it is: comments, order and line en
 the same keys meanwhile, it asks before it replaces them.
 
 A change of `load` or `requires` makes `tested` untrue, so software removes it unless the user has confirmed the test.
+
+### 3.5 Who made it and where it is from
+
+All of these keys are optional. For many old programs only the author is known, or not even that.
+
+| Program | `homepage` | `download` | `source` |
+|---|---|---|---|
+| New, on GitHub | The repository | The page of its releases | |
+| Old, from a website | | The page or file on that website, or the website itself | |
+| Copied out of a post, for example on Facebook | | None: there is no file to download | The address of the post |
+| Typed in from a magazine or a book | | | `Nano Ordinateur no. 6/88, page 25` |
+
+`homepage` and `download` are web addresses: `https://…` or `http://…`. Software shows them, and a `source` that is a web
+address, as links that open in the web browser. It downloads nothing itself.
+
+```yaml
+    authors: [Ann Example]
+    homepage: https://github.com/example/snake
+    download: https://github.com/example/snake/releases
+```
 
 ## 4. Hardware: `requires` and `optional`
 

@@ -90,8 +90,12 @@ public:
         authors_->setPlaceholder("Names, with commas");
         language_ = add(either("language"), "Language", text::languages(v.language, ", "));
         language_->setPlaceholder("English, German");
+        homepage_ = add(either("homepage"), "Homepage", v.homepage);
+        homepage_->setPlaceholder("https://…");
+        download_ = add(either("download"), "Download", v.download);
+        download_->setPlaceholder("https://…");
         source_ = add(either("source"), "From", v.source);
-        source_->setPlaceholder("https://…");
+        source_->setPlaceholder("Web address, magazine, book");
         rights_ = add(either("rights"), "Rights", v.rights);
         problem_ = add(single() ? all : only, "Known problem", v.knownProblem);
         wide(single() ? all : only, problem_);
@@ -130,6 +134,8 @@ public:
         if (authors_->text() != v.authors.join(", ")) r.changes += change(owner("authors"), "authors", edits::list(edits::split(authors_->text())));
         if (language_->text() != text::languages(v.language, ", "))
             r.changes += change(owner("language"), "language", edits::list(languageCodes(language_->text())));
+        line(homepage_, v.homepage, owner("homepage"), "homepage");
+        line(download_, v.download, owner("download"), "download");
         line(source_, v.source, owner("source"), "source");
         line(rights_, v.rights, owner("rights"), "rights");
         line(problem_, v.knownProblem, own, "known-problem");
@@ -154,7 +160,7 @@ public:
 protected:
     QStringList state() const override {
         QStringList s{category_->currentData().toString()};
-        for (const Field* f : {name_, tagline_, abstract_, details_, editionName_, editionTagline_, editionDetails_, authors_, language_, source_, rights_, problem_})
+        for (const Field* f : {name_, tagline_, abstract_, details_, editionName_, editionTagline_, editionDetails_, authors_, language_, homepage_, download_, source_, rights_, problem_})
             s += f ? f->text() : QString();
         const QStringList files = pictureFiles();
         for (qsizetype i = 0; i < shots_.size(); ++i) s += {files[i], shots_[i].caption, shots_[i].variant};
@@ -180,8 +186,10 @@ protected:
             ok &= editionTagline_->tell(editionTagline_->text() == edition().tagline ? "" : wrongTagline(editionTagline_->text(), false));
         }
         ok &= language_->tell(language_->text() == text::languages(edition().language, ", ") ? "" : wrongLanguages(language_->text()));
-        const QString from = source_->text().trimmed();
-        ok &= source_->tell(from.isEmpty() || from == edition().source || format::isUrl(from) ? "" : "A web address, starting with https://");
+        for (Field* f : {homepage_, download_}) {
+            const QString to = f->text().trimmed();
+            ok &= f->tell(to.isEmpty() || format::isUrl(to) ? "" : "A web address, starting with https://");
+        }
         for (qsizetype i = 0; i < shots_.size(); ++i) {
             const bool caption = !edits::line(shots_[i].caption).isEmpty();
             setWrong(cards_[i].caption, !caption);
@@ -367,7 +375,7 @@ private:
     void count() { tagline_->setHint(QString("%1 of %2 characters").arg(edits::line(tagline_->text()).size()).arg(format::kTagline)); }
 
     Field *name_, *tagline_, *abstract_, *details_, *editionName_ = nullptr, *editionTagline_ = nullptr, *editionDetails_ = nullptr;
-    Field *authors_, *language_, *source_, *rights_, *problem_;
+    Field *authors_, *language_, *homepage_, *download_, *source_, *rights_, *problem_;
     QComboBox* category_;
 };
 

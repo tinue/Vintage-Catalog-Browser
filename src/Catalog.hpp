@@ -67,7 +67,8 @@ struct Variant {
     QList<Picture> screenshots, outputs;
     QList<Document> documents;
     QStringList authors, language;
-    QString source, rights;
+    QString homepage, download;   // web addresses
+    QString source, rights;       // `source`: a web address or words
     Hardware needs, optional;
     QList<Step> load;
     QStringList presets, files, tested;   // `files`: others that it needs, such as a module that a preset names

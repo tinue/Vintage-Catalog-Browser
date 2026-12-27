@@ -321,6 +321,24 @@ private slots:
         QCOMPARE(w->detail()->program()->id, "snake");
         QVERIFY(button("Launch"));
     }
+    void editsWhereItIsFrom() {
+        w->select("snake");
+        button("Edit")->click();
+        field("Homepage")->setText("github.com/ann/snake");
+        field("Download")->setText("https://github.com/ann/snake/releases");
+        field("From")->setText("A magazine, page 25");
+        button("Save")->click();
+        QVERIFY(says("A web address"));
+        QCOMPARE(onDisk(), Fixture::text());
+        field("Homepage")->setText("https://www.example.org/a&b");
+        button("Save")->click();
+        QVERIFY(!w->detail()->form());
+        QVERIFY(onDisk().contains("    homepage: https://www.example.org/a&b\n    download: https://github.com/ann/snake/releases\n"
+                                  "    source: A magazine, page 25\n    requires:\n"));
+        QTRY_VERIFY(says("<a href=\"https://www.example.org/a&amp;b\""));
+        QVERIFY(says(">github.com</a>"));
+        QVERIFY(says("A magazine, page 25"));
+    }
     void editsAnEdition() {
         w->select("disk");
         chooseEdition("Big");

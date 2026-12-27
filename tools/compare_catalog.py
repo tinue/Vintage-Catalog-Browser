@@ -10,7 +10,7 @@ import sys
 
 import yaml
 
-REPLACED = ("authors", "language", "source", "rights", "requires", "optional")
+REPLACED = ("authors", "language", "homepage", "download", "source", "rights", "requires", "optional")
 LISTS = ("screenshots", "outputs", "documents", "authors", "language", "presets", "files", "tested")
 HARDWARE = {"machines": [], "ram": 0, "slot-1-ram": 0, "slot-2-ram": 0, "slot-1": [], "slot-2": [], "printer": [],
             "interface": [], "disk-drive": [], "other": ""}
