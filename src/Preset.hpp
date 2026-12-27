@@ -1,6 +1,9 @@
 // How a program gets into Calc-U-1600: the preset the catalog names, or one made from `requires` and `load`.
-// Only these formal keys count. Free text (`note`, `other`) is never interpreted: what they do not say cannot
-// be launched, and the reason is given.
+// Only these formal keys count; free text (`note`, `other`) is never interpreted.
+//
+// A preset can't wait for the user. From the first step by hand on (`note`, `store`) it therefore only loads: the
+// files, and the lines typed in PRO mode, which prepare the memory for them. What runs in RUN mode may need what the
+// user does, so it is left to the user too, in the order of the catalog.
 #pragma once
 
 #include "Catalog.hpp"
@@ -9,7 +12,15 @@ struct Launch {
     QString file;      // the preset the catalog names, absolute; or
     QByteArray text;   // the preset to write,
     QString name;      // under this file name
+    QList<QPair<QString, QByteArray>> files;   // to write beside it, by name
     QString refusal;   // or why there is none
+
+    struct ByHand {
+        QString text;
+        bool typed;   // a line for the pocket computer, not a sentence
+    };
+    QStringList loaded;     // what the preset does, in short
+    QList<ByHand> byHand;   // what is left to the user, in order
     bool possible() const { return refusal.isEmpty(); }
 };
 
@@ -21,6 +32,7 @@ Launch plan(const Catalog& catalog, const Program& program, const Variant& varia
 struct Header {
     bool there = false;
     bool starts = false;   // it starts the code once it is loaded
+    int size = 0;
 };
 Header header(const QByteArray& file);
 

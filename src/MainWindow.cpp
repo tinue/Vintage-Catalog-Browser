@@ -327,8 +327,10 @@ void MainWindow::launch() {
     if (file.isEmpty()) {
         const QDir folder(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/presets");
         file = folder.filePath(l.name);
-        QSaveFile f(file);
-        if (!folder.mkpath(".") || !f.open(QIODevice::WriteOnly) || f.write(l.text) != l.text.size() || !f.commit()) {
+        folder.mkpath(".");
+        for (const auto& [name, data] : l.files + QList<QPair<QString, QByteArray>>{{l.name, l.text}}) {
+            QSaveFile f(folder.filePath(name));
+            if (f.open(QIODevice::WriteOnly) && f.write(data) == data.size() && f.commit()) continue;
             detail_->setProblem("The preset could not be written: " + f.errorString());
             return;
         }

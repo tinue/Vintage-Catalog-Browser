@@ -226,29 +226,29 @@ void DetailPanel::refresh() {
     if (program_) showVariant();
 }
 
-static QString hex(quint32 address) { return QString::number(address & 0xffff, 16).toUpper(); }
-
 void DetailPanel::showLaunch() {
     const Variant& v = variant();
-    QStringList line{QStringList(QStringList{machine()} + v.needs.phrases()).join(", ")}, notes;
-    for (const Step& s : v.load) {
-        if (s.kind == Step::Note) notes += s.text;
-        else if (s.kind == Step::Type) line += s.text;
-        else line += paths::name(s.text) + (s.start ? " at " + hex(*s.start) : QString());
-    }
-    line_->setTextFormat(Qt::PlainText);
-    line_->setText(line.join(QString::fromUtf8(" → ")));
-    notes_->setText("<b>You do:</b> " + notes.join(". ").toHtmlEscaped() + '.');
-    notes_->setVisible(!notes.isEmpty());
-
     launch_ = preset::plan(*catalog_, *program_, v, machine());
+    const QString arrow = QString::fromUtf8(" \u2192 ");
+    line_->setTextFormat(Qt::PlainText);
+    line_->setText((QStringList{QStringList(QStringList{machine()} + v.needs.phrases()).join(", ")} + launch_.loaded).join(arrow));
+    QStringList notes;
+    for (const Launch::ByHand& h : launch_.byHand) {
+        const QString text = h.text.toHtmlEscaped();
+        notes += h.typed ? QString("<span style=\"font-family:'%1'\">%2</span>").arg(theme::mono(13).family(), text) : text;
+    }
+    notes_->setTextFormat(Qt::RichText);
+    notes_->setText("<b>You do:</b> " + notes.join(arrow));
+    notes_->setVisible(!notes.isEmpty());
     go_->setText(reader_ && running_ ? "Start again" : "Launch");
     go_->setEnabled(installed_ && launch_.possible());
+    const bool left = std::any_of(launch_.byHand.begin(), launch_.byHand.end(), [](const Launch::ByHand& h) { return h.typed; });
+    const QString then = left ? " The program is only loaded: you start it." : "";
     hint_->setText(!launch_.possible() ? launch_.refusal
                    : !installed_       ? "Calc-U-1600 is not installed."
                    : !problem_.isEmpty() ? problem_
-                   : running_ ? "Uses the Calc-U-1600 that is open. Its current machine is replaced."
-                              : "Starts Calc-U-1600 in its own window.");
+                   : running_ ? "Uses the Calc-U-1600 that is open. Its current machine is replaced." + then
+                              : "Starts Calc-U-1600 in its own window." + then);
 }
 
 static QLabel* paragraphs(const QString& markdown) {

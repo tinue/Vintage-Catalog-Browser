@@ -6,8 +6,9 @@ Open a catalog with **File > Open Catalog…** (a `*.catalog.yaml` file). The pr
 catalog, choose **File > Reload**.
 
 **Launch** gives the program to the installed Calc-U-1600. It uses the preset that the catalog names, or makes one from the
-entry's `requires` and `load` keys. Only these formal keys count. If they are not enough, Launch is off and the line below
-the button says why. Launching works on macOS only.
+entry's `requires` and `load` keys. Only these formal keys count. If the entry has
+steps by hand (`note`), Launch loads the program and does not start it: the window lists what you do, in order. If nothing
+can be loaded, Launch is off and the line below the button says why. Launching works on macOS only.
 
 ## Build
 

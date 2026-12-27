@@ -102,6 +102,8 @@ int main(int argc, char** argv) {
                 if (!l.text.isEmpty()) {
                     file = folder.filePath(l.name);
                     if (!write(file, l.text)) return 1;
+                    for (const auto& [name, data] : l.files)
+                        if (!write(folder.filePath(name), data)) return 1;
                 }
                 launches.append(QJsonObject{{"program", p.id}, {"variant", v.id}, {"machine", m}, {"preset", file},
                     {"generated", !l.text.isEmpty()}, {"refusal", l.refusal}, {"tested", list(v.tested)},

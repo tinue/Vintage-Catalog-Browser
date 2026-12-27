@@ -162,29 +162,56 @@ private:
     QString printer_, interface_, drive_, slot_[2];
 };
 
+QString shownFile(const Step& s) {
+    return paths::name(s.text) + (s.start ? " at " + QString::number(*s.start & 0xffff, 16).toUpper() : QString());
+}
+
 // The sections, in the order of the steps.
 class Script {
 public:
-    Script(const Catalog& c, const Model& m) : catalog_(c), m_(m), mode_(m.mode) {
+    // `stem`: how the files beside the preset are named.
+    Script(const Catalog& c, const Model& m, const QString& stem, Launch* out) : catalog_(c), m_(m), stem_(stem), out_(out), mode_(m.mode) {
         if (m.answer) keys("- key: " + QByteArray(m.answer));
         if (m.family == Family::Lh5801) keys("- type: NEW0");   // the first one
     }
     void add(const Step& s) {
         switch (s.kind) {
-            case Step::Note: throw Refused{"This program needs a step by hand, which can't be launched."};
-            case Step::Store: throw Refused{"Calc-U-1600 can't put a file on a drive when it starts a program."};
-            case Step::Type: type(s.text, s.mode); break;
-            case Step::Basic: program(s); break;
-            case Step::Assembly:
-                mode("run");   // its .entry starts it
-                program(s);
+            case Step::Note: byHand(s.text, false); break;
+            case Step::Store: byHand(QString("Put the file %1 on the drive as %2").arg(paths::name(s.text), s.as), false); break;
+            case Step::Type:
+                if (s.text.contains("{{") || (waiting_ && (s.mode == "run" || late_))) byHand(s.text, true);   // no preset can type {{
+                else type(s.text, s.mode);
                 break;
-            case Step::MachineCode: code(s); break;
+            default: load(s);
         }
+    }
+    void finish() {
+        if (!waiting_) return;
+        if (!loaded_) throw Refused{"The catalog names no file that can be loaded before the steps by hand."};
+        mode("run");   // for the user
     }
     const QByteArray& text() const { return text_; }
 
 private:
+    void byHand(const QString& text, bool typed) {
+        waiting_ = true;
+        late_ = loaded_;   // a file that follows would replace one the user has yet to use
+        out_->byHand.append({text, typed});
+    }
+    void load(const Step& s) {
+        if (late_) {
+            file(s);   // is it there?
+            byHand("Load " + shownFile(s), false);
+            return;
+        }
+        if (s.kind == Step::MachineCode) code(s);
+        else {
+            if (s.kind == Step::Assembly) mode("run");   // its .entry starts it
+            program(s, file(s));
+        }
+        loaded_ = true;
+        out_->loaded += waiting_ ? paths::name(s.text) : shownFile(s);
+    }
     void keys(const QByteArray& line) {
         if (!inKeys_) text_ += "\nkeys:\n";
         inKeys_ = true;
@@ -200,9 +227,9 @@ private:
         mode_ = wanted;
     }
     void type(const QString& line, const QString& in) {
-        if (line.contains("{{")) throw Refused{"A preset can't type \"{{\"."};
         mode(in);
         keys("- type: " + line.toUtf8());
+        out_->loaded += line;
     }
     QByteArray file(const Step& s) const {
         const QString path = catalog_.path(s.text);
@@ -211,8 +238,8 @@ private:
         if (path.contains(quote)) throw Refused{"A preset can't name a path with both kinds of quotes."};
         return quote + path.toUtf8() + quote;
     }
-    void program(const Step& s, std::optional<quint32> address = {}) {
-        text_ += "\nprogram:\n  file: " + file(s) + '\n';
+    void program(const Step& s, const QByteArray& path, std::optional<quint32> address = {}) {
+        text_ += "\nprogram:\n  file: " + path + '\n';
         if (address) text_ += "  address: 0x" + QByteArray::number(*address, 16).toUpper() + '\n';
         for (const auto& [key, value] : std::initializer_list<QPair<const char*, QString>>{
                  {"machine", s.machine}, {"mem", s.mem}, {"mem1", s.mem1}, {"mem2", s.mem2}})
@@ -225,18 +252,28 @@ private:
         inKeys_ = false;
     }
     void code(const Step& s) {
-        file(s);   // is it there?
+        const QByteArray path = file(s);
         QFile f(catalog_.path(s.text));
-        const Header h = f.open(QIODevice::ReadOnly) ? header(f.read(32)) : Header{};
-        if (h.starts) mode("run");
-        if (h.there) return started(s, h);
-        if (*s.address > 0xffff) throw Refused{"A preset can't load code without a header into another bank."};
-        program(s, s.address);
-        if (s.start) type(call(*s.start), "run");
-    }
-    void started(const Step& s, const Header& h) {
-        program(s);   // the header has the address, with its bank
-        if (s.start && !h.starts) type(call(*s.start), "run");
+        const QByteArray data = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+        const Header h = header(data);
+        const bool near = *s.address <= 0xffff;
+        if (!h.there && !near) throw Refused{"A preset can't load code without a header into another bank."};
+        bool starts = h.starts;
+        if (starts && waiting_ && near) {   // without its header it stays where it is until the user starts it
+            const QString name = stem_ + '-' + paths::name(s.text);
+            out_->files.append({name, data.mid(h.size)});
+            program(s, '"' + name.toUtf8() + '"', s.address);
+            starts = false;
+        } else {
+            if (starts) mode("run");
+            program(s, path, h.there ? std::optional<quint32>() : s.address);   // a header has the address, with its bank
+        }
+        if (!s.start || starts) return;
+        if (waiting_) out_->byHand.append({call(*s.start), true});
+        else {
+            mode("run");
+            keys("- type: " + call(*s.start).toUtf8());
+        }
     }
     static QString call(quint32 start) {
         const QString at = '&' + QString::number(start & 0xffff, 16).toUpper();
@@ -245,9 +282,14 @@ private:
 
     const Catalog& catalog_;
     const Model& m_;
+    const QString stem_;
+    Launch* out_;
     QString mode_;
     QByteArray text_;
     bool inKeys_ = false;
+    bool waiting_ = false;   // something is left to the user
+    bool loaded_ = false;    // a file is in the memory
+    bool late_ = false;      // what follows needs what the user does with that file
 };
 
 }  // namespace
@@ -256,17 +298,22 @@ Header header(const QByteArray& f) {
     const auto at = [&](int i) { return quint32(quint8(f[i])); };
     if (f.size() >= 16 && f.startsWith(QByteArray::fromHex("ff100000")) && at(15) == 0x0f) {   // PC-1600
         const quint32 start = at(11) | at(12) << 8 | at(13) << 16;
-        return {true, start != 0 && (start & 0xffff) != 0xffff};
+        return {true, start != 0 && (start & 0xffff) != 0xffff, 16};
     }
     if (f.size() >= 27 && at(0) == 1 && f.mid(2, 3) == "COM") {   // CE-158
         const quint32 start = at(25) << 8 | at(26);
-        return {true, start != 0 && start != 0xffff};
+        return {true, start != 0 && start != 0xffff, 27};
     }
     return {};
 }
 
 Launch plan(const Catalog& c, const Program& p, const Variant& v, const QString& machine) {
     Launch l;
+    // Until there is a preset of our own: all steps, as the catalog has them.
+    for (const Step& s : v.load) {
+        if (s.kind == Step::Note) l.byHand.append({s.text, false});
+        else l.loaded += s.kind == Step::Type ? s.text : shownFile(s);
+    }
     const Model* m = modelNamed(machine);
     if (!m) {
         l.refusal = QString("Calc-U-1600 does not emulate the %1.").arg(machine);
@@ -280,12 +327,16 @@ Launch plan(const Catalog& c, const Program& p, const Variant& v, const QString&
                 return l;
             }
     try {
+        Launch own;
+        const QString stem = p.id + (v.id.isEmpty() ? QString() : '-' + v.id);
         const Build build(*m, v.needs);
-        Script script(c, *m);
+        Script script(c, *m, stem, &own);
         for (const Step& s : v.load) script.add(s);
-        l.text = "# Made by Sharp Catalog Browser from the catalog's load steps.\nformat-version: 2\nmodel: " + QByteArray(m->name) + '\n' +
-                 build.lines() + script.text();
-        l.name = p.id + (v.id.isEmpty() ? QString() : '-' + v.id) + '.' + m->extension;
+        script.finish();
+        own.text = "# Made by Sharp Catalog Browser from the catalog's load steps.\nformat-version: 2\nmodel: " + QByteArray(m->name) + '\n' +
+                   build.lines() + script.text();
+        own.name = stem + '.' + m->extension;
+        return own;
     } catch (const Refused& r) {
         l.refusal = r.why;
     }

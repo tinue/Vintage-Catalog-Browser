@@ -95,8 +95,7 @@ private slots:
         w->select("byhand");
         QVERIFY(says("Known problem:"));
         QVERIFY(says("Insert the disk"));
-        QVERIFY(!button("Launch")->isEnabled());
-        QVERIFY(says("by hand"));
+        QVERIFY(button("Launch")->isEnabled());
         QVERIFY(!button("Instructions")->isEnabled());
         w->select("disk");
         QVERIFY(!button("Source")->isEnabled());
@@ -243,6 +242,11 @@ private slots:
             w->select("tetris");
             button("Launch")->click();
             shot("reader");
+            button("Back to catalog")->click();
+            w->select("diskwork");
+            shot("by-hand");
+            button("Launch")->click();
+            shot("reader-by-hand");
             button("Back to catalog")->click();
             w->select("filex");
             button("Launch")->click();

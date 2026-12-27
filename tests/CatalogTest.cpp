@@ -147,13 +147,12 @@ private slots:
         QTest::addColumn<QString>("machine");
         QTest::addColumn<QString>("why");
         const QByteArray run = "      - type: RUN\n        mode: run\n";
-        QTest::newRow("note") << run + "      - note: Do it\n" << QByteArray() << "PC-1600" << "by hand";
+        QTest::newRow("only by hand") << "      - note: Do it\n" + run << QByteArray() << "PC-1600" << "no file";
         QTest::newRow("file") << QByteArray("      - basic: gone.bas\n") << QByteArray() << "PC-1600" << "gone.bas is missing";
         QTest::newRow("bank") << QByteArray("      - machine-code: plain.bin\n        address: 0x1C100\n") << QByteArray() << "PC-1600" << "another bank";
         QTest::newRow("machine") << run << QByteArray() << "PC-1246" << "does not emulate the PC-1246";
         QTest::newRow("memory") << run << QByteArray("      ram: 500\n") << "PC-1600" << "500 KB";
         QTest::newRow("printer") << run << QByteArray("      printer: [CE-125]\n") << "PC-1600" << "CE-125";
-        QTest::newRow("text") << QByteArray("      - type: PRINT \"{{x\"\n        mode: run\n") << QByteArray() << "PC-1600" << "can't type";
     }
     void refusals() {
         QFETCH(QByteArray, load);
@@ -164,6 +163,36 @@ private slots:
         QVERIFY(!l.possible());
         QVERIFY(l.text.isEmpty());
         QVERIFY2(l.refusal.contains(why), qPrintable(l.refusal));
+    }
+    static QStringList byHand(const Launch& l) {
+        QStringList s;
+        for (const auto& h : l.byHand) s += h.text;
+        return s;
+    }
+    void loadsWhatNeedsTheUser() {
+        const QByteArray note = "      - note: Do it\n", run = "      - type: RUN\n        mode: run\n", basic = "      - basic: snake.bas\n";
+        Launch l = steps(note + basic + run);
+        QVERIFY2(l.possible(), qPrintable(l.refusal));
+        QVERIFY(l.text.contains("snake.bas"));
+        QVERIFY(!l.text.contains("RUN"));
+        QCOMPARE(byHand(l), QStringList({"Do it", "RUN"}));
+        QVERIFY(l.byHand[1].typed);
+        // Code that would start itself, after a line that prepares the memory
+        l = steps(note + "      - type: NEW 1\n        mode: pro\n      - machine-code: started.bin\n        address: 0xC000\n        start: 0xC000\n");
+        QCOMPARE(l.files.size(), 1);
+        QCOMPARE(l.files[0].second, QByteArray("code"));
+        QVERIFY(l.text.contains("  file: \"" + l.files[0].first.toUtf8() + "\"\n  address: 0xC000\n"));
+        QVERIFY(l.text.indexOf("NEW 1") < l.text.indexOf("program:"));
+        QVERIFY(l.text.endsWith("\nkeys:\n  - key: mode\n"));   // back in RUN for the user
+        QCOMPARE(byHand(l), QStringList({"Do it", "CALL &C000"}));
+        // A second program would replace the first one before it ran
+        l = steps(note + basic + run + basic);
+        QCOMPARE(l.text.count("program:"), 1);
+        QCOMPARE(byHand(l), QStringList({"Do it", "RUN", "Load snake.bas"}));
+        // What comes before the user's step is done as ever
+        l = steps(basic + run + note);
+        QVERIFY(l.text.endsWith("  - type: RUN\n"));
+        QCOMPARE(byHand(l), QStringList({"Do it"}));
     }
     void namedPresetWins() {
         fx.write("x.pc1403", "format-version: 2\n");
