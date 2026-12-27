@@ -44,3 +44,11 @@ the JSON schema and `check_catalog.py`, which checks a catalog.
 | `tools/run_presets.py CALCU FOLDER` | Runs these presets in Calc-U's command line harness and lists errors |
 | `CATALOG_FILE=CATALOG CATALOG_SHOTS=FOLDER QT_QPA_PLATFORM=cocoa build/WindowTest shots` | Saves pictures of the window, light and dark |
 | `CATALOG_FILE=CATALOG CATALOG_LAUNCH=1 QT_QPA_PLATFORM=cocoa build/WindowTest reallyLaunches` | Launches two programs in the installed Calc-U-1600; quit it at the end. It counts these launches in the catalog |
+
+## License
+
+Copyright 2026 Martin Erzberger. Free software under the [GNU General Public License](LICENSE), version 3 or (at your
+option) any later version.
+
+The fonts in `fonts/` keep their own license, the SIL Open Font License 1.1: [Archivo](fonts/Archivo-OFL.txt) and
+[IBM Plex Mono](fonts/IBMPlexMono-OFL.txt).
