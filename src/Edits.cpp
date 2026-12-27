@@ -4,7 +4,6 @@
 #include <QRegularExpression>
 
 #include "Marks.hpp"
-#include "TextFile.hpp"
 
 using calcu::formats::YamlNode;
 using Type = YamlNode::Type;
@@ -509,23 +508,6 @@ QByteArray entryText(const QByteArray& text, const QString& program, int* firstL
     }
     *firstLine = int(first) + 1;
     return lines.mid(first, end - first).join('\n') + '\n';
-}
-
-bool save(const QString& file, const Changes& changes, Catalog* result, QString* error) {
-    const auto before = files::read(file);
-    if (!before) {
-        *error = "The catalog file can't be read.";
-        return false;
-    }
-    QByteArray after;
-    if (!edit(*before, file, changes, &after, result, error)) return false;
-    if (after == *before || files::write(file, after)) return true;
-    *error = "The catalog file can't be written.";
-    return false;
-}
-
-bool save(const QString& file, const QList<Change>& changes, Catalog* result, QString* error) {
-    return save(file, [&](const Catalog&) { return std::optional(changes); }, result, error);
 }
 
 bool untouched(const QByteArray& before, const QByteArray& now, const QList<Change>& changes) {

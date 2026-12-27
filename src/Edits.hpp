@@ -40,9 +40,6 @@ using Changes = std::function<std::optional<QList<Change>>(const Catalog& now)>;
 
 bool edit(const QByteArray& text, const QString& file, const Changes& changes, QByteArray* out, Catalog* result, QString* error);
 bool edit(const QByteArray& text, const QString& file, const QList<Change>& changes, QByteArray* out, Catalog* result, QString* error);
-// The same with the file as it is now on disk.
-bool save(const QString& file, const Changes& changes, Catalog* result, QString* error);
-bool save(const QString& file, const QList<Change>& changes, Catalog* result, QString* error);
 // Whether the keys that `changes` replaces are the same in both texts of the catalog.
 bool untouched(const QByteArray& before, const QByteArray& now, const QList<Change>& changes);
 // The lines of a program as they stand in the text of the catalog, and the number of the first one. Empty: it is not there.

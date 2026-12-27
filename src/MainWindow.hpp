@@ -2,7 +2,7 @@
 
 #include <QMainWindow>
 
-#include "Catalog.hpp"
+#include "CatalogFile.hpp"
 #include "EditForms.hpp"
 #include "Filter.hpp"
 #include "Marks.hpp"
@@ -29,7 +29,7 @@ public:
     bool open(const QString& file, QString* error);
     void openOrTell(const QString& file);
 
-    const Catalog& catalog() const { return catalog_; }
+    const Catalog& catalog() const { return open_.catalog; }
     const Filter& filter() const { return filter_; }
     void setFilter(const Filter& f);
     void select(QString id);   // a copy: it may come from a catalog that is read again
@@ -48,6 +48,7 @@ private:
     void buildMenu();
     void choose();
     void showRecent();
+    void take(CatalogFile file);   // shows it from now on; no form is open
     void showPrograms();
     void showEmulator();
     void launch();
@@ -62,13 +63,12 @@ private:
     void setReading(bool on);
 
     Emulator* emulator_;
-    Catalog catalog_;
+    CatalogFile open_;
     Filter filter_;
     QString selected_;
     bool wall_ = false, reading_ = false;
     std::optional<marks::Change> unsaved_;
     QHash<QString, marks::Change> launches_;   // by the preset given to the emulator
-    QByteArray edited_;     // the catalog file as it was when the form was opened
     QByteArray browsing_;   // the window's place before it became the reader
 
     QMenu* recent_;

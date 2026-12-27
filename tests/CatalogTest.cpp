@@ -2,6 +2,7 @@
 #include <QJsonDocument>
 #include <QJsonValue>
 
+#include "CatalogFile.hpp"
 #include "Edits.hpp"
 #include "Filter.hpp"
 #include "Fixture.hpp"
@@ -558,6 +559,25 @@ private slots:
         l = steps(basic + run + note);
         QVERIFY(l.text.endsWith("  - type: RUN\n"));
         QCOMPARE(byHand(l), QStringList({"Do it"}));
+    }
+    void savesTheFile() {
+        const Fixture own;
+        CatalogFile f, now;
+        QString error;
+        QVERIFY2(CatalogFile::read(own.file(), &f, &error), qPrintable(error));
+        QCOMPARE(f.text, own.read("test.catalog.yaml"));
+        const QList<edits::Change> name{{"snake", {}, {"name"}, edits::text("Boa")}}, tagline{{"snake", {}, {"tagline"}, edits::text("Long")}};
+        QVERIFY(!f.touched(name));
+        // What somebody else wrote stays, and only the same key is a reason to ask
+        own.write("test.catalog.yaml", Fixture::text().replace("tagline: Eat and grow", "tagline: Theirs"));
+        QVERIFY(!f.touched(name));
+        QVERIFY(f.touched(tagline));
+        QVERIFY2(f.save([&](const Catalog&) { return std::optional(name); }, &now, &error), qPrintable(error));
+        QCOMPARE(now.text, own.read("test.catalog.yaml"));
+        QCOMPARE(now.catalog, own.catalog());
+        QCOMPARE(now.catalog.find("snake")->name, "Boa");
+        QCOMPARE(now.catalog.find("snake")->tagline, "Theirs");
+        QVERIFY(!now.touched(tagline));
     }
     void namedPresetWins() {
         fx.write("x.pc1403", "format-version: 2\n");

@@ -24,6 +24,7 @@ qt_standard_project_setup()
 # ── What needs no window ──────────────────────────────────────────────────
 add_library(catalog STATIC
   src/Catalog.cpp   src/Catalog.hpp    # the file, read
+  src/CatalogFile.cpp src/CatalogFile.hpp  # its text and values, read and saved together
   src/Edits.cpp     src/Edits.hpp      # changes, written into the file
   src/Filter.cpp    src/Filter.hpp     # which programs are shown
   src/Listing.cpp   src/Listing.hpp    # a BASIC listing

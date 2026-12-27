@@ -48,18 +48,14 @@ static edits::Change written(const Catalog& then, const marks::Change& c) {
     return e;
 }
 
-static edits::Changes changes(const marks::Change& c) {
-    return [&c](const Catalog& now) -> std::optional<QList<edits::Change>> {
+edits::Changes marks::changes(const Change& c) {
+    return [c](const Catalog& now) -> std::optional<QList<edits::Change>> {
         Catalog then = now;
-        if (!marks::apply(then, c)) return {};
+        if (!apply(then, c)) return {};
         return QList{written(then, c)};
     };
 }
 
 bool marks::edit(const QByteArray& text, const QString& file, const Change& c, QByteArray* out, Catalog* result, QString* error) {
     return edits::edit(text, file, changes(c), out, result, error);
-}
-
-bool marks::save(const QString& file, const Change& c, Catalog* result, QString* error) {
-    return edits::save(file, changes(c), result, error);
 }

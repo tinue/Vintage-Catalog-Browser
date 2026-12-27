@@ -186,7 +186,7 @@ void MainWindow::buildMenu() {
     QAction* open = file->addAction("&Open Catalog…", QKeySequence::Open, this, &MainWindow::choose);
     open->setMenuRole(QAction::NoRole);
     recent_ = file->addMenu("Open &Recent");
-    reload_ = file->addAction("&Reload", QKeySequence("Ctrl+R"), this, [this] { openOrTell(catalog_.file); });
+    reload_ = file->addAction("&Reload", QKeySequence("Ctrl+R"), this, [this] { openOrTell(open_.catalog.file); });
     reload_->setEnabled(false);
     save_ = file->addAction("&Save", QKeySequence::Save, this, &MainWindow::save);
     save_->setEnabled(false);
@@ -211,7 +211,7 @@ void MainWindow::showRecent() {
 }
 
 void MainWindow::choose() {
-    const QString folder = catalog_.file.isEmpty() ? QDir::homePath() : QFileInfo(catalog_.file).path();
+    const QString folder = open_.catalog.file.isEmpty() ? QDir::homePath() : QFileInfo(open_.catalog.file).path();
     const QString file = QFileDialog::getOpenFileName(this, "Open Catalog", folder, "Program catalogs (*.catalog.yaml);;YAML files (*.yaml *.yml)");
     if (!file.isEmpty()) openOrTell(file);
 }
@@ -231,9 +231,14 @@ void MainWindow::warn(const QString& what, const QString& why) {
 bool MainWindow::open(const QString& file, QString* error) {
     detail_->commitNote();
     if (!detail_->leave()) return true;   // the user stays with the form: nothing to complain about
-    Catalog c;
-    if (!Catalog::read(file, &c, error)) return false;
-    const bool same = c.file == catalog_.file;
+    CatalogFile f;
+    if (!CatalogFile::read(file, &f, error)) return false;
+    take(std::move(f));
+    return true;
+}
+
+void MainWindow::take(CatalogFile f) {
+    const bool same = f.catalog.file == open_.catalog.file;
     if (!same) {
         if (reading_) setReading(false);
         filter_ = {};
@@ -247,26 +252,25 @@ bool MainWindow::open(const QString& file, QString* error) {
     model_->show(nullptr, {}, {});
     wallModel_->show(nullptr, {}, {});
     pictures::forget();
-    catalog_ = std::move(c);
-    detail_->setCatalog(&catalog_);
-    filterPanel_->setCatalog(&catalog_);
-    title_->setText(catalog_.name + QString::fromUtf8(" · ") + text::count(catalog_.programs.size(), "program", "programs"));
-    file_->setText(paths::shown(catalog_.file));
+    open_ = std::move(f);
+    detail_->setCatalog(&open_.catalog);
+    filterPanel_->setCatalog(&open_.catalog);
+    title_->setText(open_.catalog.name + QString::fromUtf8(" · ") + text::count(open_.catalog.programs.size(), "program", "programs"));
+    file_->setText(paths::shown(open_.catalog.file));
     pages_->setCurrentIndex(1);
     band_->setEnabled(true);
     reload_->setEnabled(true);
-    if (reading_ && !catalog_.find(selected_)) setReading(false);
+    if (reading_ && !open_.catalog.find(selected_)) setReading(false);
     showPrograms();
 
     QSettings s;
     QStringList recent = s.value("catalogs/recent").toStringList();
-    recent.removeAll(catalog_.file);
-    recent.prepend(catalog_.file);
+    recent.removeAll(open_.catalog.file);
+    recent.prepend(open_.catalog.file);
     s.setValue("catalogs/recent", recent.mid(0, 10));
-    s.setValue("catalogs/last", catalog_.file);
+    s.setValue("catalogs/last", open_.catalog.file);
     // Not now: one of its actions may be what was chosen.
     QTimer::singleShot(0, this, &MainWindow::showRecent);
-    return true;
 }
 
 void MainWindow::restore() {
@@ -289,15 +293,15 @@ void MainWindow::showPrograms() {
         search_->setText(filter_.search);
     }
     filterPanel_->show(filter_);
-    const QList<const Program*> found = filter_.apply(catalog_);
+    const QList<const Program*> found = filter_.apply(open_.catalog);
     QList<const Program*> displays;
     for (const Program* p : found)
-        if (!ProgramModel::displayOf(catalog_, *p, filter_.machine).isEmpty()) displays += p;
+        if (!ProgramModel::displayOf(open_.catalog, *p, filter_.machine).isEmpty()) displays += p;
     {
         const QSignalBlocker quiet(list_->selectionModel());
-        model_->show(&catalog_, found, filter_.machine);
+        model_->show(&open_.catalog, found, filter_.machine);
     }
-    wallModel_->show(&catalog_, displays, filter_.machine);
+    wallModel_->show(&open_.catalog, displays, filter_.machine);
     list_->reset();
     listPanel_->setTitle(text::count(found.size(), "program", "programs"));
     wallPanel_->setTitle(text::count(displays.size(), "display", "displays"));
@@ -308,9 +312,9 @@ void MainWindow::showPrograms() {
     list_->setVisible(!found.isEmpty());
     noneBox_->setVisible(found.isEmpty());
     showNone(filter_.category == Filter::kFavorites &&
-             std::none_of(catalog_.programs.cbegin(), catalog_.programs.cend(), [](const Program& p) { return p.favorite(); }));
+             std::none_of(open_.catalog.programs.cbegin(), open_.catalog.programs.cend(), [](const Program& p) { return p.favorite(); }));
     // The chosen program stays, also when the filter leaves it out.
-    if (!catalog_.find(selected_)) selected_ = found.isEmpty() ? QString() : found.first()->id;
+    if (!open_.catalog.find(selected_)) selected_ = found.isEmpty() ? QString() : found.first()->id;
     select(selected_);
 }
 
@@ -325,9 +329,9 @@ void MainWindow::showNone(bool favorites) {
 
 void MainWindow::mark(const marks::Change& c) {
     static const char* const names[] = {"Rating", "Launch count", "", "Note"};
-    Catalog now;
+    CatalogFile now;
     QString error;
-    if (!marks::save(catalog_.file, c, &now, &error)) {
+    if (!open_.save(marks::changes(c), &now, &error)) {
         unsaved_ = c;
         detail_->setUnsaved(c.what == marks::Change::State ? mark::part(c.part) + " status" : QString(names[c.what]), error);
         return;
@@ -336,20 +340,21 @@ void MainWindow::mark(const marks::Change& c) {
     detail_->setUnsaved({});
     bool same;   // but for this mark
     {
-        Catalog expected = catalog_;
-        same = marks::apply(expected, c) && expected == now;
+        Catalog expected = open_.catalog;
+        same = marks::apply(expected, c) && expected == now.catalog;
     }
     if (same || detail_->form()) {   // the rest is read when the form is closed
-        marks::apply(catalog_, c);
+        marks::apply(open_.catalog, c);
+        if (same) open_.text = now.text;   // else the form still has to ask about what the others did
         return showChanged();
     }
     // Somebody else has changed the file too.
-    if (!open(catalog_.file, &error)) detail_->setUnsaved("Catalog", error);
+    if (!open(open_.catalog.file, &error)) detail_->setUnsaved("Catalog", error);
 }
 
 // After a mark: the list only moves if other programs pass the filter now.
 void MainWindow::showChanged() {
-    if (filter_.apply(catalog_) == model_->programs()) {
+    if (filter_.apply(open_.catalog) == model_->programs()) {
         filterPanel_->show(filter_);
         list_->viewport()->update();
         detail_->showMarks();
@@ -367,13 +372,12 @@ void MainWindow::edit(Form::Kind kind) {
     if (!detail_->program()) return;
     // The form starts with what the file says now.
     const QString id = detail_->program()->id;
-    Catalog now;
+    CatalogFile now;
     QString error;
-    if (!Catalog::read(catalog_.file, &now, &error) || (now != catalog_ && !open(catalog_.file, &error))) {
-        return warn("The catalog file can't be edited now.", error);
-    }
+    if (!CatalogFile::read(open_.catalog.file, &now, &error)) return warn("The catalog file can't be edited now.", error);
+    if (now.catalog == open_.catalog) open_.text = now.text;   // only its layout can be another one
+    else take(std::move(now));
     if (!detail_->program() || detail_->program()->id != id) return;   // it is no longer in the file
-    edited_ = files::read(catalog_.file).value_or(QByteArray());
     detail_->begin(kind);
 }
 
@@ -394,8 +398,7 @@ void MainWindow::save() {
     if (!form || !form->complete()) return;
     const Form::Result r = form->result();
     // The catalog before the text file, as far as questions go
-    const auto now = files::read(catalog_.file);
-    if (!r.changes.isEmpty() && now && !edits::untouched(edited_, *now, r.changes) && !replaceChanged("The entry in the catalog")) return;
+    if (!r.changes.isEmpty() && open_.touched(r.changes) && !replaceChanged("The entry in the catalog")) return;
     if (!r.file.isEmpty()) {
         const QString name = paths::name(r.file);
         const auto there = files::read(r.file);
@@ -414,15 +417,16 @@ void MainWindow::save() {
         undo();
         return detail_->setRefused(paths::name(file), "The file can't be written.");
     }
-    Catalog result;
+    CatalogFile result;
     QString error;
-    if (!r.changes.isEmpty() && !edits::save(catalog_.file, r.changes, &result, &error)) {
+    if (!r.changes.isEmpty() && !open_.save([&](const Catalog&) { return std::optional(r.changes); }, &result, &error)) {
         undo();
         return detail_->setRefused("Changes", error);
     }
     detail_->end();
     const int at = list_->verticalScrollBar()->value();
-    if (!open(catalog_.file, &error)) return detail_->setUnsaved("Catalog", error);
+    if (!r.changes.isEmpty()) take(std::move(result));
+    else if (!open(open_.catalog.file, &error)) return detail_->setUnsaved("Catalog", error);
     list_->verticalScrollBar()->setValue(at);
 }
 
@@ -430,7 +434,7 @@ void MainWindow::select(QString id) {
     if (id != selected_ && !detail_->leave()) return showSelected();
     detail_->commitNote();
     selected_ = id;
-    detail_->show(catalog_.find(id), filter_.machine);
+    detail_->show(open_.catalog.find(id), filter_.machine);
     showSelected();
     setWall(wall_);
 }
