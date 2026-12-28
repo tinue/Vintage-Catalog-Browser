@@ -39,6 +39,14 @@ QList<int> Program::variantsFor(const QString& machine) const {
 
 QList<Picture> Program::pictures(const Variant& v) const { return v.screenshots + screenshots + v.outputs + outputs; }
 
+QStringList Variant::sources() const {
+    if (!sourceFiles.isEmpty()) return sourceFiles;
+    QStringList all;
+    for (const Step& s : load)
+        if (s.isFile()) all += s.text;
+    return all;
+}
+
 QStringList Variant::typedProgram() const {
     static const QRegularExpression numbered("^\\s*\\d+\\s*\\S");
     QStringList lines;
@@ -56,7 +64,7 @@ static bool loads(const Variant& v, std::initializer_list<Step::Kind> kinds) {
 bool Variant::basic() const { return loads(*this, {Step::Basic}) || !typedProgram().isEmpty(); }
 bool Variant::code() const { return loads(*this, {Step::MachineCode, Step::Assembly}); }
 bool Variant::keystrokes() const { return std::any_of(presets.begin(), presets.end(), format::isKeystrokes); }
-bool Variant::hasProgram() const { return basic() || code() || keystrokes() || loads(*this, {Step::Store}); }
+bool Variant::hasProgram() const { return !sourceFiles.isEmpty() || basic() || code() || keystrokes() || loads(*this, {Step::Store}); }
 bool Program::hasProgram() const {
     return std::any_of(variants.begin(), variants.end(), [](const Variant& v) { return v.hasProgram(); });
 }
@@ -290,6 +298,7 @@ Work work(const YamlNode& node) {
 void loadable(Keys& k, Variant& v) {
     v.presets = k.list("presets");
     if (k.find("load") || v.presets.isEmpty()) v.load = steps(k);
+    v.sourceFiles = k.list("source-files");
     v.files = k.list("files");
     v.tested = k.list("tested");
     v.knownProblem = k.text("known-problem");
@@ -304,8 +313,7 @@ QString searched(const Program& p) {
         all += v.authors;
         all += v.version;
         if (v.year) all += QString::number(v.year);
-        for (const Step& s : v.load)
-            if (s.isFile()) all += paths::name(s.text);
+        for (const QString& s : v.sources()) all += paths::name(s);
     }
     return ' ' + all.join(' ').toLower().replace(between, " ");
 }

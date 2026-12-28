@@ -137,7 +137,7 @@ class Check:
         for item in variants or [program]:
             where = name if item is program else f"{name}.{item['id']}"
             self.material(where, item)
-            for named in item.get("presets", []) + item.get("files", []):
+            for named in item.get("presets", []) + item.get("source-files", []) + item.get("files", []):
                 self.file(where, named)
             requires = item.get("requires", program.get("requires"))
             if not requires:
@@ -173,8 +173,8 @@ def main():
         for error in broken:
             message = error.message[:200]
             if error.validator == "oneOf":
-                message = ("a program has requires and load or presets, or it has variants; with variants, load, presets, files, tested, "
-                           "known-problem and work stand in them" if len(error.path) == 2 else f"no such step: {error.instance}")
+                message = ("a program has requires and load or presets, or it has variants; with variants, load, presets, source-files, "
+                           "files, tested, known-problem and work stand in them" if len(error.path) == 2 else f"no such step: {error.instance}")
             if error.validator == "anyOf":
                 message = "a variant has load or presets"
             print(f"error: {'/'.join(map(str, error.path)) or 'file'}: {message}")

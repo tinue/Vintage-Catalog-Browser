@@ -54,10 +54,11 @@ go elsewhere with changes, the window asks first.
 |---|---|
 | About | Screenshots, name, tagline, description, category, authors, links and so on. For a program with editions, the form shows what belongs to all of them and what only to this one |
 | Instructions | The text of the Markdown file. Without one, **Write instructions** makes a new file, **Link a file…** names one that is there |
-| Source | The text of the listing (`.bas`) or assembly source (`.asm`). Machine code and tokenized BASIC have no text to edit |
-| Preset | The text of the preset file. Setup names the files, adds and removes them. Launch uses a preset in place of the steps, so the two can differ. The other files that a preset needs, such as a module definition, are here too, only to read |
+| Source | The text of the listing (`.bas`) or assembly source (`.asm`): the files of the steps, or the source files that Setup names. Machine code and tokenized BASIC have no text to edit |
+| Preset | The text of the preset file. Setup names the files, adds and removes them. Launch uses a preset in place of the steps, so the two can differ |
+| Related Files | Nothing: they are only to read. Whatever else belongs to the program, such as a module definition or a disk that a preset needs. Setup names them |
 | Manual | The list of manuals: files or web addresses |
-| Setup | Machines, the steps of Launch (a calculator has none: its preset is the program), hardware, presets, the other files they need and whether the program was started with these steps |
+| Setup | Machines, the steps of Launch (a calculator has none: its preset is the program), hardware, source files, presets, related files and whether the program was started with these steps |
 
 - **Paste screenshot**, on About, or Cmd+V anywhere in that form, adds the picture that is on the clipboard: in Calc-U-1600,
   choose **Edit > Copy Screen**, then paste here and type a caption. Save writes its dots as a PNG file beside the program's other
@@ -68,10 +69,11 @@ go elsewhere with changes, the window asks first.
   (PC-1600), 156 x 7 (PC-1500), 120 x 7 (PC-1403, 1460), 80 x 7 (PC-1401, 1402, 1421), 150 x 32 (PC-1350, 1360) and
   120 x 14 (PC-1261, 1475). Copy Screen works for the PC-1500 and PC-1600 only.
 - **Raw YAML** shows the lines of the entry in the catalog file, with their numbers there. It is only to read.
-- **Change link…**, on Instructions and Source, names another file. Files are never moved or deleted.
+- **Change link…**, on Instructions and Source, names another file. If Setup names source files, change them there. Files are never moved or deleted.
 - When you change the steps, the machines, the needs or the list of presets in Setup, *Started like this on* is cleared. Tick it again after
   a test. Another file for Launch clears it too.
-- The browser does not look into a preset for the files it needs: name them in Setup, under *Other files it needs*.
+- You decide which files are the source and which are related: name them in Setup, under *Source files* and *Related files*. The
+  browser does not look into a preset or any other file for them. Without source files, those of the steps are the source.
 - Only UTF-8 files can be edited. Their line ends stay as they are.
 
 Marks and Edit change only the lines concerned in the catalog file: comments, order and everything else stay. If somebody

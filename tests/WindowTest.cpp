@@ -714,7 +714,7 @@ private slots:
         button("Launch")->click();
         QVERIFY(!button("Preset"));   // the reader has none
     }
-    void showsTheFilesThatAPresetNeeds() {
+    void showsTheRelatedFiles() {
         fx->write("a.pc1600", "family: PC-1600\nslot-1: { file: card.module.yaml }\n");
         fx->write("card.module.yaml", "format: memory-module   # a card\n\nformat-version: 1\n");
         fx->write("card.img", QByteArray("a\0b", 3));
@@ -726,44 +726,81 @@ private slots:
             QTest::qWait(10);
             named<QLineEdit>(name, i)->setText(file);
         };
-        add("Add a file", "Other file", 0, "none.yaml");
+        add("Add a related file", "Related file", 0, "none.yaml");
         QVERIFY(check("the emulator")->isChecked());   // Launch does not use the list
         button("Save")->click();
         QVERIFY(says("There is no such file."));
-        field("Other file")->setText("card.module.yaml");
-        add("Add a file", "Other file", 1, "card.img");
+        field("Related file")->setText("card.module.yaml");
+        add("Add a related file", "Related file", 1, "card.img");
         add("Add a preset", "Preset", 0, "a.pc1600");
         button("Save")->click();
         QVERIFY2(onDisk().contains("    presets:\n      - a.pc1600\n    files:\n      - card.module.yaml\n      - card.img\n"), onDisk());
         QTRY_VERIFY(says("card.module.yaml, card.img"));
         button("Preset")->click();
         QVERIFY(button("Edit")->isEnabled());
+        for (auto* c : w->findChildren<QComboBox*>()) QVERIFY(!c->isVisible() || c->accessibleName() != "Source to show");   // the preset only
+        button("About")->click();
+        QTRY_VERIFY(says("2 files"));
+        button("Related Files")->click();
         auto* files = named<QComboBox>("Source to show");
         const auto show = [&](int i) {
             files->setCurrentIndex(i);
             emit files->activated(i);
         };
-        QCOMPARE(files->count(), 3);
-        show(1);
-        auto* listing = w->detail()->preset()->listing();
+        QCOMPARE(files->count(), 2);
+        auto* listing = w->detail()->related()->listing();
         QCOMPARE(listing->toPlainText(), "format: memory-module   # a card\n\nformat-version: 1");
         QVERIFY(listing->isReadOnly());
         QVERIFY(!button("Edit")->isEnabled());
-        show(2);
+        show(1);
         QTRY_VERIFY(says("Not a text file"));
         QVERIFY(!button("Edit")->isEnabled());
         // A missing one says so
         QFile::remove(fx->at("card.module.yaml"));
-        show(1);
+        show(0);
         QVERIFY(says("The file is missing"));
         QVERIFY(!button("Edit")->isEnabled());
+        w->select("disk");
+        button("Related Files")->click();
+        QTRY_VERIFY(says("No related files"));
+    }
+    void showsTheSourceFilesThatTheCatalogNames() {
+        w->select("snake");
+        button("Setup")->click();
+        button("Edit")->click();
+        for (int i = 0; i < 2; ++i) {
+            button("Add a source file")->click();
+            QTest::qWait(10);
+            named<QLineEdit>("Source file", i)->setText(i ? "extra.bas" : "started.bin");
+        }
+        fx->write("extra.bas", "10 END\n");
+        QVERIFY(check("the emulator")->isChecked());   // Launch does not use the list
+        button("Save")->click();
+        QVERIFY2(onDisk().contains("    source-files:\n      - started.bin\n      - extra.bas\n    load:\n"), onDisk());
+        button("About")->click();
+        QTRY_VERIFY(says("started.bin, "));
+        QVERIFY(says("extra.bas, "));
+        QVERIFY(!says("snake.bas, "));   // a step loads it, but the list alone counts
+        // The first one is shown, also without text
+        button("Source")->click();
+        QTRY_VERIFY(says("Machine code, "));
+        QVERIFY(!button("Edit")->isEnabled());
+        QVERIFY(!button("Change link…"));
+        auto* files = named<QComboBox>("Source to show");
+        QCOMPARE(files->count(), 2);
+        files->setCurrentIndex(1);
+        emit files->activated(1);
+        button("Edit")->click();
+        area("Source")->setPlainText("10 STOP\n");
+        button("Save")->click();
+        QCOMPARE(fx->read("extra.bas"), "10 STOP\n");
     }
     void theSmallestWindowShowsTheTabs() {
         w->select("disk");
         w->resize(w->minimumSize());
         QTest::qWait(20);
         int end = 0;
-        for (const char* name : {"About", "Instructions", "Source", "Preset", "Manual", "Setup", "Raw YAML"}) {
+        for (const char* name : {"About", "Instructions", "Source", "Preset", "Related Files", "Manual", "Setup", "Raw YAML"}) {
             auto* b = button(name);
             QVERIFY2(b && b->width() >= b->fontMetrics().horizontalAdvance(b->text()) + 6, name);
             QVERIFY(b->x() >= end);
@@ -1164,6 +1201,10 @@ private slots:
                     w->select(id);
                     w->detail()->setTab(DetailPanel::About);
                     shot(id + "-about");
+                    w->detail()->setTab(DetailPanel::Source);
+                    shot(id + "-source");
+                    w->detail()->setTab(DetailPanel::Related);
+                    shot(id + "-related");
                     w->detail()->setTab(DetailPanel::Setup);
                     w->detail()->begin(Form::Setup);
                     shot(id + "-setup");

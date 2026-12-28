@@ -17,11 +17,11 @@ class QGridLayout;
 class DetailPanel : public Panel {
     Q_OBJECT
 public:
-    enum Tab { About, Instructions, Source, Preset, Manual, Setup, Raw };
-    static constexpr int kTabs = 7;
+    enum Tab { About, Instructions, Source, Preset, Related, Manual, Setup, Raw };
+    static constexpr int kTabs = 8;
     explicit DetailPanel(const Settings& settings, QWidget* parent = nullptr);
     // All the names of the tabs can be read, however small the window is.
-    static constexpr int kTightTabs = 590;
+    static constexpr int kTightTabs = 695;
     void setCatalog(const Catalog* c) { catalog_ = c; program_ = nullptr; }
     // `machine`: the one of the filter, or empty.
     void show(const Program* p, const QString& machine);
@@ -59,6 +59,7 @@ public:
     QPushButton* cancelButton() const { return cancel_; }
     SourceView* source() const { return tabbed_[Source]->view(); }
     SourceView* preset() const { return tabbed_[Preset]->view(); }
+    SourceView* related() const { return tabbed_[Related]->view(); }
     SourceView* raw() const { return tabbed_[Raw]->view(); }
 
 signals:

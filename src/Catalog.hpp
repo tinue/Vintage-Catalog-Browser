@@ -73,11 +73,15 @@ struct Variant {
     QString source, rights;       // `source`: a web address or words
     Hardware needs, optional;
     QList<Step> load;     // may be empty if there are `presets`
-    QStringList presets, files, tested;   // `files`: others that it needs, such as a module that a preset names
+    QStringList presets, tested;
+    QStringList sourceFiles;   // `source-files`; empty: those of the steps
+    QStringList files;         // the related ones
     QString knownProblem;
     Work work;
     QStringList own;   // the keys `authors` … `optional` that it replaces
     bool runsOn(const QString& machine) const { return needs.machines.contains(machine); }
+    // The files that are the program: `sourceFiles`, or those of the steps.
+    QStringList sources() const;
     // The BASIC program that is typed line by line, if there is no file to load.
     QStringList typedProgram() const;
     bool basic() const;   // a file, or typed

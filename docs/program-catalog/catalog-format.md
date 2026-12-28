@@ -69,7 +69,8 @@ it (§6.1). The name of a program stays as its author wrote it.
 | `optional` | no | What it can use besides (§4) |
 | `load` | yes, or `presets` | How to load and start it (§5) |
 | `presets` | yes, or `load` | List of Calc-U presets that are known to work, at most one for each machine family, and for each model of the TI-58, TI-58C and TI-59. With the emulator as the target, software may load the one for its machine in place of `load` (§5.2) |
-| `files` | no | List of other files that it needs, for example the module definition that a preset names (§5.1) |
+| `source-files` | no | List of the files that are the program, if `load` does not name just them (§5.1) |
+| `files` | no | List of related files: whatever else belongs to the program, for example the module definition that a preset names (§5.1) |
 | `tested` | no | `emulator`, `hardware` or both: it was started there with these `load` steps, on at least one of its machines |
 | `known-problem` | no | One line |
 | `rating` | no | The owner's rating, a whole number from `1` to `5` (§3.3) |
@@ -95,7 +96,7 @@ plotter.
 | `tagline` | Optional: what is special about this variant. Shown beside the program's `tagline` |
 | `details`, `screenshots`, `outputs`, `instructions`, `documents` | Add to the program's |
 | `authors`, `version`, `year`, `language`, `homepage`, `download`, `source`, `rights`, `requires`, `optional` | Replace the program's, each key as a whole |
-| `presets`, `files`, `tested`, `known-problem`, `work` | The variant's own; with `variants`, the program has none |
+| `presets`, `source-files`, `files`, `tested`, `known-problem`, `work` | The variant's own; with `variants`, the program has none |
 
 `rating` belongs to the program; a variant has none.
 
@@ -283,20 +284,33 @@ load:
     start: 0xC0C5
 ```
 
-### 5.1 Other files: `files`
+### 5.1 Source and related files: `source-files`, `files`
 
-A preset can name more files, such as the definition of a memory card, and does not work without them. `files` lists them,
-so that whoever reads the catalog sees them and a check notices when one is missing. Any type of file is allowed.
+Two lists tell the reader which files the program is and which others belong to it. Whoever keeps the catalog decides
+what stands in which.
+
+| Key | Holds | Examples |
+|---|---|---|
+| `source-files` | The program | The listing that a preset loads, the edition for another machine |
+| `files` | Related files: what a preset needs, and what that was made from | The definition of a memory card, a disk, a configuration file, the preset that makes the disk |
 
 ```yaml
+source-files:
+  - disk-tool/tool.bin
 presets:
-  - memory-cards/pc1500-maxed-out.pc1500
+  - disk-tool/tool.pc1600
 files:
-  - memory-cards/pc1500-maxed-out.module.yaml
+  - disk-tool/card.module.yaml
+  - disk-tool/samples.floppy.yaml
+  - disk-tool/make-media.pc1600
 ```
 
-The list is for the reader. Launching does not use it: the preset finds its files itself, by paths relative to its own
-folder. Software does not read the preset to complete or check the list. It shows these files as text, only to read.
+- Without `source-files`, the files that the steps of `load` name are the source. With it, only the files in the list are.
+- Any type of file is allowed in both lists. A check notices when one is missing.
+- The lists are for the reader. Launching does not use them: a preset finds its files itself, by paths relative to its own
+  folder.
+- Software shows the lists as they are. It does not read a preset or another file to complete, sort or check them. Related
+  files are only to read.
 
 ### 5.2 Presets without steps: calculators
 

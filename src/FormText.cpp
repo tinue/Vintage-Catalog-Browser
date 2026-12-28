@@ -91,7 +91,7 @@ private:
         int n = 0;
         for (const Program& p : place_.catalog->programs)
             for (const Variant& v : p.variants) {
-                QStringList named = p.instructionsOf(v) + v.presets + v.files;
+                QStringList named = p.instructionsOf(v) + v.presets + v.sourceFiles + v.files;
                 for (const Step& s : v.load)
                     if (s.isFile()) named += s.text;
                 n += std::any_of(named.begin(), named.end(), [&](const QString& s) { return place_.catalog->path(s) == path_; });

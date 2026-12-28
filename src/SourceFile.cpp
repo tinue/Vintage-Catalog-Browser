@@ -6,7 +6,29 @@
 #include "Listing.hpp"
 #include "TextFile.hpp"
 
+// The format of a file that a list names, by its name and what is in it.
+static SourceFile::Format formatOf(const QString& file) {
+    const auto data = files::read(file);   // a missing one says so
+    const QString suffix = QFileInfo(file).suffix().toLower();
+    if (suffix == "bin") return SourceFile::Code;
+    if (suffix == "bas") return !data || Listing::is(*data) ? SourceFile::Basic : SourceFile::Tokenized;
+    if (data && data->contains('\0')) return SourceFile::Binary;
+    if (suffix == "yaml" || suffix == "yml" || suffix.startsWith("pc") || format::isKeystrokes(file)) return SourceFile::Yaml;
+    if (suffix == "asm") return SourceFile::Assembly;
+    return SourceFile::Plain;
+}
+
+static QList<SourceFile> listed(const Catalog& c, const QStringList& names, SourceFile::Role role) {
+    QList<SourceFile> all;
+    for (int i = 0; i < names.size(); ++i) {
+        const QString file = c.path(names[i]);
+        all.append({role == SourceFile::Preset ? SourceFile::Yaml : formatOf(file), i, file, {}, role});
+    }
+    return all;
+}
+
 QList<SourceFile> SourceFile::programs(const Catalog& c, const Variant& v) {
+    if (!v.sourceFiles.isEmpty()) return listed(c, v.sourceFiles, Listed);
     QList<SourceFile> all;
     for (int i = 0; i < v.load.size(); ++i) {
         const Step& s = v.load[i];
@@ -22,23 +44,6 @@ QList<SourceFile> SourceFile::programs(const Catalog& c, const Variant& v) {
     return all;
 }
 
-// The format of a needed file, by its name and what is in it.
-static SourceFile::Format formatOf(const QString& file) {
-    const QByteArray data = files::read(file).value_or(QByteArray());   // a missing one says so
-    if (data.contains('\0')) return SourceFile::Binary;
-    const QString suffix = QFileInfo(file).suffix().toLower();
-    if (suffix == "yaml" || suffix == "yml" || suffix.startsWith("pc") || format::isKeystrokes(file)) return SourceFile::Yaml;
-    if (suffix == "asm") return SourceFile::Assembly;
-    if (suffix == "bas" && Listing::is(data)) return SourceFile::Basic;
-    return SourceFile::Plain;
-}
+QList<SourceFile> SourceFile::presets(const Catalog& c, const Variant& v) { return listed(c, v.presets, Preset); }
 
-QList<SourceFile> SourceFile::presets(const Catalog& c, const Variant& v) {
-    QList<SourceFile> all;
-    for (int i = 0; i < v.presets.size(); ++i) all.append({Yaml, i, c.path(v.presets[i]), {}});
-    for (const QString& named : v.files) {
-        const QString file = c.path(named);
-        all.append({formatOf(file), int(all.size()), file, {}, true});
-    }
-    return all;
-}
+QList<SourceFile> SourceFile::related(const Catalog& c, const Variant& v) { return listed(c, v.files, Related); }

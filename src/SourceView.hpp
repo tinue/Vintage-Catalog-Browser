@@ -1,4 +1,4 @@
-// The files that a program is loaded from, its presets and what else it needs, with their line numbers in a column of their own.
+// The files that a program is, its presets or its related files, with their line numbers in a column of their own.
 #pragma once
 
 #include <QPlainTextEdit>
@@ -45,7 +45,7 @@ public:
     };
     explicit SourceView(const Empty& empty, QWidget* parent = nullptr);
     // `links`: with the button that names another file. `index`: the one to show, if it is there.
-    void show(const QList<SourceFile>& files, bool links, int index = -1);
+    void show(const QList<SourceFile>& files, bool links, int index = -1);   // -1: the last one with text
     // A text that is only read here.
     void show(const QString& name, const QString& about, const Listing& text);
     std::optional<SourceFile> current() const;

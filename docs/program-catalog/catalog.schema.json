@@ -34,7 +34,7 @@
         {"required": ["requires"], "anyOf": [{"required": ["load"]}, {"required": ["presets"]}], "not": {"required": ["variants"]}},
         {
           "required": ["variants"],
-          "not": {"anyOf": [{"required": ["load"]}, {"required": ["presets"]}, {"required": ["files"]}, {"required": ["tested"]}, {"required": ["known-problem"]}, {"required": ["work"]}]}
+          "not": {"anyOf": [{"required": ["load"]}, {"required": ["presets"]}, {"required": ["source-files"]}, {"required": ["files"]}, {"required": ["tested"]}, {"required": ["known-problem"]}, {"required": ["work"]}]}
         }
       ],
       "properties": {
@@ -60,6 +60,7 @@
         "optional": {"$ref": "#/$defs/optional"},
         "load": {"$ref": "#/$defs/load"},
         "presets": {"$ref": "#/$defs/paths"},
+        "source-files": {"$ref": "#/$defs/paths"},
         "files": {"$ref": "#/$defs/paths"},
         "tested": {"$ref": "#/$defs/tested"},
         "known-problem": {"$ref": "#/$defs/line"},
@@ -118,6 +119,9 @@
               },
               "load": {"$ref": "#/$defs/load"},
               "presets": {
+                "$ref": "#/$defs/paths"
+              },
+              "source-files": {
                 "$ref": "#/$defs/paths"
               },
               "files": {

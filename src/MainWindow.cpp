@@ -33,7 +33,7 @@
 #include "TextFile.hpp"
 #include "Theme.hpp"
 
-static constexpr QSize kSmallest{1020, 640}, kSmallestReader{400, 480};
+static constexpr QSize kSmallest{1100, 640}, kSmallestReader{400, 480};
 
 MainWindow::MainWindow(Emulator* emulator, const QString& settings, QWidget* parent)
     : QMainWindow(parent), emulator_(emulator), settings_(settings) {

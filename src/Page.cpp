@@ -187,11 +187,10 @@ protected:
         rows_->addWidget(rule());
         auto* facts = new Facts;
         QStringList files;
-        for (const Step& s : v.load)
-            if (s.isFile()) {
-                const QFileInfo f(place_.catalog->path(s.text));
-                files += paths::name(s.text) + ", " + (f.isFile() ? text::size(f.size()) : "missing");
-            }
+        for (const QString& s : v.sources()) {
+            const QFileInfo f(place_.catalog->path(s));
+            files += paths::name(s) + ", " + (f.isFile() ? text::size(f.size()) : "missing");
+        }
         addHardware(facts, v);
         QStringList types;
         if (v.basic()) types += v.typedProgram().isEmpty() ? "BASIC" : "BASIC, typed by Launch";
@@ -203,7 +202,8 @@ protected:
         facts->add("Version", v.version);
         facts->add("Year", v.year ? QString::number(v.year) : QString());
         facts->add("Language", text::languages(v.language, ", "));
-        facts->add(files.size() > 1 ? "Files" : "File", files.join("; "));
+        facts->add("Source", files.join("; "));
+        facts->add("Related files", v.files.isEmpty() ? QString() : text::count(v.files.size(), "file", "files"));
         facts->addSource("Homepage", v.homepage);
         facts->addSource("Download", v.download);
         facts->addSource("From", v.source);
@@ -294,14 +294,14 @@ private:
     QVBoxLayout* noneRows_;
 };
 
-// The files that a program is loaded from, or its presets and the other files that it needs.
+// The files that a program is, its presets, or its related files.
 class FilesPage : public Page {
 public:
     QString readOnly() const override { return view_->readOnly(); }
     SourceView* view() const override { return view_; }
 
 protected:
-    FilesPage(const QString& name, Form::Kind form, bool forReader, const SourceView::Empty& empty) : Page(name, form, forReader), view_(new SourceView(empty)) {
+    FilesPage(const QString& name, std::optional<Form::Kind> form, bool forReader, const SourceView::Empty& empty) : Page(name, form, forReader), view_(new SourceView(empty)) {
         whole(this)->addWidget(view_);
         connect(view_, &SourceView::opened, this, &Page::opened);
     }
@@ -314,16 +314,17 @@ public:
     SourcePage() : FilesPage("Source", Form::Source, true, {"No source file", "Launch only uses the preset, or types the lines in Setup.", "Link a file…", "There is no source file"}) {
         connect(view_, &SourceView::linkWanted, this, [this] { emit editWanted(Form::SourceLink); });
     }
-    QString none() const override { return "There is no text to read"; }
+    QString none() const override { return "This program has no source file"; }
 
 protected:
     bool look() override {
         files_ = SourceFile::programs(*place_.catalog, edition());
-        return std::any_of(files_.begin(), files_.end(), [](const SourceFile& f) { return f.text(); });
+        return !files_.isEmpty();
     }
     void fill(bool again) override {
         const auto now = view_->current();
-        view_->show(files_, !place_.reader, again && now ? now->index : -1);
+        const bool listed = !edition().sourceFiles.isEmpty();   // in Setup, and the first one matters most
+        view_->show(files_, !place_.reader && !listed, again && now ? now->index : listed ? 0 : -1);
     }
 };
 
@@ -336,6 +337,23 @@ public:
 protected:
     bool look() override {
         files_ = SourceFile::presets(*place_.catalog, edition());
+        return !files_.isEmpty();
+    }
+    void fill(bool again) override {
+        const auto now = view_->current();
+        view_->show(files_, false, again && now ? now->index : 0);
+    }
+};
+
+class RelatedPage : public FilesPage {
+public:
+    RelatedPage() : FilesPage("Related Files", {}, false, {"No related files", "Such as a module, a disk or a configuration file that a preset needs.", "Add a file in Setup", "There is no related file. Setup adds one"}) {
+        connect(view_, &SourceView::linkWanted, this, [this] { emit editWanted(Form::Setup); });
+    }
+
+protected:
+    bool look() override {
+        files_ = SourceFile::related(*place_.catalog, edition());
         return !files_.isEmpty();
     }
     void fill(bool again) override {
@@ -383,8 +401,9 @@ protected:
         const Variant& v = edition();
         auto* facts = new Facts;
         addHardware(facts, v);
+        facts->add("Source files", v.sourceFiles.join(", "));
         facts->add("Presets", v.presets.join(", "));
-        facts->add("Other files", v.files.join(", "));
+        facts->add("Related files", v.files.join(", "));
         facts->add("Tested", testedInWords(v));
         rows_->addWidget(facts);
         rows_->addWidget(rule());
@@ -458,5 +477,5 @@ private:
 }  // namespace
 
 QList<Page*> allPages() {
-    return {new AboutPage, new InstructionsPage, new SourcePage, new PresetPage, new ManualPage, new SetupPage, new RawPage};
+    return {new AboutPage, new InstructionsPage, new SourcePage, new PresetPage, new RelatedPage, new ManualPage, new SetupPage, new RawPage};
 }

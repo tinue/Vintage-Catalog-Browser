@@ -6,7 +6,7 @@
 namespace format {
 
 const QList<QByteArray> kEntry{"id", "name", "tagline", "abstract", "details", "screenshots", "outputs", "instructions", "documents",
-    "category", "authors", "version", "year", "language", "homepage", "download", "source", "rights", "requires", "optional", "presets", "files", "rating", "tested",
+    "category", "authors", "version", "year", "language", "homepage", "download", "source", "rights", "requires", "optional", "source-files", "presets", "files", "rating", "tested",
     "known-problem", "work", "load", "variants"};
 
 const QStringList kMachines{"PC-1500", "PC-1500A", "PC-1500D", "PC-1501", "PC-1600", "PC-1245", "PC-1250", "PC-1250A", "PC-1251",

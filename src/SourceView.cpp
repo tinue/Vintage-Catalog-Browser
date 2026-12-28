@@ -283,7 +283,7 @@ void SourceView::open() {
     info_->setVisible(now.has_value() && (text || all_.size() > 1));
     why_->setVisible(!text);
     about_.clear();
-    readOnly_ = "There is no text to edit. Change link… names another file";
+    readOnly_ = links_ ? "There is no text to edit. Change link… names another file" : "There is no text to edit";
     edit_->show({});
     if (!now) {
         readOnly_ = empty_.readOnly;
@@ -315,11 +315,11 @@ void SourceView::open() {
         explain(name, s, "Change link…", links_);
     } else if (const TextFile f = TextFile::read(now->file); !f.there) {
         about_ = "The file is missing";
-        readOnly_ = QString("The file is missing. ") + (now->format == SourceFile::Yaml || now->needed ? "Setup" : "Change link…") + " names another one";
+        readOnly_ = QString("The file is missing. ") + (now->role == SourceFile::Loaded ? "Change link…" : "Setup") + " names another one";
     } else {
         const Listing l = listingOf(now->format, f.text);
         about_ = text::size(f.bytes.size()) + ", " + text::count(l.lines.size(), "line", "lines") + (f.utf8 ? "" : ", not UTF-8");
-        readOnly_ = now->needed ? "Only to read. The presets can be edited here" : f.utf8 ? "" : "Only a UTF-8 file can be edited here";
+        readOnly_ = now->role == SourceFile::Related ? "Related files are only to read" : f.utf8 ? "" : "Only a UTF-8 file can be edited here";
         edit_->show(l);
     }
     info();

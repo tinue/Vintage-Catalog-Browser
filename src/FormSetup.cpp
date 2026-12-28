@@ -143,7 +143,7 @@ public:
             if (s.isFile()) named_ += s.text;
         }
         machines_ = v.needs.machines;
-        named_ += v.presets + v.files;
+        named_ += v.presets + v.sourceFiles + v.files;
         auto* rows = column(nullptr, 14);
 
         auto* machines = column(nullptr, 5);
@@ -202,11 +202,14 @@ public:
         if (!single() && owner("requires").isEmpty()) rows->addWidget(hint("The editions without needs of their own share these machines and needs."));
 
         const auto pick = [this](const QString& now, const QString& types) { return choose(now, types); };
+        sources_ = new FileList({"Source files", "The files that are the program. Without any, they are the files of the steps.", "Source file", "Add a source file",
+                                 "Remove the source file", "All files (*)"}, v.sourceFiles, pick, [this] { edited(); });
+        rows->addWidget(sources_);
         presets_ = new FileList({"Calc-U presets", "Launch uses the preset for the machine. Steps are for machines that have none.", "Preset", "Add a preset",
                                  "Remove the preset", "Calc-U presets (*.pc* *.ti5*);;All files (*)"}, v.presets, pick, [this] { touched(); });
         rows->addWidget(presets_);
-        files_ = new FileList({"Other files it needs", "Such as a module definition that a preset names. The Preset tab shows them.", "Other file", "Add a file",
-                               "Remove the file", "All files (*)"}, v.files, pick, [this] { edited(); });
+        files_ = new FileList({"Related files", "Whatever else belongs to it, such as a module definition that a preset names.", "Related file", "Add a related file",
+                               "Remove the related file", "All files (*)"}, v.files, pick, [this] { edited(); });
         rows->addWidget(files_);
 
         auto* tested = column(nullptr, 5);
@@ -241,6 +244,7 @@ public:
         for (const Draft& d : steps_)
             if (!d.text.trimmed().isEmpty()) v->load += d.step();
         v->presets = presets_->named();
+        v->sourceFiles = sources_->named();
         v->files = files_->named();
     }
     Result result() const override {
@@ -252,6 +256,7 @@ public:
         if (const Hardware uses = hardware(uses_); uses != now.optional) r.changes += change(owner("optional"), "optional", edits::hardware(uses));
         if (v.load != now.load) r.changes += change(v.id, "load", edits::steps(v.load));
         if (v.presets != now.presets) r.changes += change(v.id, "presets", edits::list(v.presets));
+        if (v.sourceFiles != now.sourceFiles) r.changes += change(v.id, "source-files", edits::list(v.sourceFiles));
         if (v.files != now.files) r.changes += change(v.id, "files", edits::list(v.files));
         if (tested() != now.tested) r.changes += change(v.id, "tested", edits::list(tested()));
         return r;
@@ -260,7 +265,7 @@ public:
 protected:
     QStringList state() const override {
         QStringList s = launched();
-        for (const FileList* l : {presets_, files_}) s += QStringList{QString::number(l->typed().size())} + l->typed();
+        for (const FileList* l : {presets_, sources_, files_}) s += QStringList{QString::number(l->typed().size())} + l->typed();
         return s + texts(uses_) + tested();
     }
     bool check() override {
@@ -280,7 +285,7 @@ protected:
             setWrong(lines_[i].text, !why.isEmpty());
             ok &= tell(lines_[i].wrong, why);
         }
-        for (FileList* l : {presets_, files_}) ok &= l->check([this](const QString& s) { return wrongFile(s, named_); });
+        for (FileList* l : {presets_, sources_, files_}) ok &= l->check([this](const QString& s) { return wrongFile(s, named_); });
         return ok;
     }
     void resizeEvent(QResizeEvent* e) override {
@@ -543,7 +548,7 @@ private:
     static constexpr const char* kExamples[] = {"KB in total", "CE-163F or 32 KB", "", "CE-150, CE-1600P", "", "", "One line for the reader"};
     QWidget* stepsBox_;
     QList<QLabel*> names_;
-    FileList *presets_, *files_;
+    FileList *presets_, *sources_, *files_;
     QList<Line> lines_;
     QList<QLineEdit*> needs_, uses_;
     QList<QCheckBox*> tested_;
