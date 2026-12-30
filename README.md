@@ -114,8 +114,9 @@ the JSON schema and `check_catalog.py`, which checks a catalog.
 ## The catalogs here
 
 `catalogs/` has the catalogs of the example programs of [Calc-U](https://github.com/tinue/Calc-U), with their instructions and
-pictures: `calc-u-1600` and `calc-u-59`. The programs themselves stay in Calc-U. The catalogs look for them in a checkout beside
-this one; if yours is elsewhere, change the line `examples` under `folders` at the top of the catalog file.
+pictures: `calc-u-1600` and `calc-u-59`. The programs themselves stay in Calc-U. The catalogs look for them in
+`~/Development/calc-u/Calc-U`; if your checkout is elsewhere, change the line `examples` under `folders` at the top of the
+catalog file.
 
 Calc-U's tests check that the catalogs name every example.
 

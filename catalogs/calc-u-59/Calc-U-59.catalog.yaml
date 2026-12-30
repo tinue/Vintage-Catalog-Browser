@@ -1,6 +1,6 @@
 # Program catalog of the TI-58, TI-58C and TI-59 examples of Calc-U-59, for the Vintage Catalog Browser.
 # The format: docs/program-catalog/catalog-format.md in the browser's repository, Vintage-Catalog-Browser.
-# The texts and pictures are beside this file, the programs in the sibling checkout of Calc-U ($examples).
+# The texts and pictures are beside this file, the programs in the checkout of Calc-U ($examples, under `folders`).
 #
 # A preset holds the whole program, so no entry has `load`. `slot-1` names the module only where the program calls it.
 # Not here: assembly, debug, screentest and startup, which are for working on the emulator.
@@ -12,7 +12,7 @@ catalog-name: Calc-U-59 examples
 description: The example programs that come with the emulator Calc-U-59
 
 folders:
-  examples: ../../../Calc-U/products/calc-u-59/examples
+  examples: ~/Development/calc-u/Calc-U/products/calc-u-59/examples
 
 categories:
   games: Games

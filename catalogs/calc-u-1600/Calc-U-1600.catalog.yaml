@@ -1,6 +1,6 @@
 # Program catalog of the examples that come with Calc-U-1600, for the Vintage Catalog Browser.
 # The format: docs/program-catalog/catalog-format.md in the browser's repository, Vintage-Catalog-Browser.
-# The texts and pictures are beside this file, the programs in the sibling checkout of Calc-U ($examples).
+# The texts and pictures are beside this file, the programs in the checkout of Calc-U ($examples, under `folders`).
 #
 # `presets` names only the presets with `model:`. Those with `family:` alone are refused while the emulator runs a
 # model of another family, so there the browser makes its own preset from `load`.
@@ -12,7 +12,7 @@ catalog-name: Calc-U-1600 examples
 description: The example programs that come with the emulator Calc-U-1600
 
 folders:
-  examples: ../../../Calc-U/products/calc-u-1600/examples
+  examples: ~/Development/calc-u/Calc-U/products/calc-u-1600/examples
 
 categories:
   games: Games
