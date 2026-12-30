@@ -3,10 +3,14 @@
 # requires-python = ">=3.11"
 # dependencies = ["pyyaml", "jsonschema"]
 # ///
-"""Checks a program catalog: check_catalog.py [--uncatalogued] FILE.catalog.yaml
+"""Checks a program catalog: check_catalog.py [--uncatalogued] [--folder NAME=PATH] FILE.catalog.yaml
+
+--uncatalogued also lists the programs and PDF files in the catalog's folder and in its `folders` that no entry names.
+--folder takes another place for one of its `folders`, such as a second checkout.
 
 Errors break a rule of catalog-format.md (exit code 1); warnings name what an entry could still get.
 """
+import argparse
 import os
 import re
 import sys
@@ -43,14 +47,22 @@ def pc1600_header(data):
 
 
 class Check:
-    def __init__(self, catalog):
+    def __init__(self, catalog, folders):
         self.root = catalog.resolve().parent
+        self.folders = {name: self.absolute(path) for name, path in folders.items()}
         self.errors, self.warnings, self.used = [], [], set()
+
+    def absolute(self, name):
+        return Path(os.path.normpath(self.root / Path(name).expanduser()))
 
     def file(self, where, name):
         """The path of a file the catalog names; its spelling must match on disk, also on macOS and Windows."""
-        path = Path(name).expanduser()
-        path = Path(os.path.normpath(self.root / path))
+        path = self.absolute(name)
+        if named := re.match(r"\$([^/]*)/(.*)", name):
+            if named[1] not in self.folders:
+                self.errors.append(f"{where}: {named[1]} is not in folders: {name}")
+                return None
+            path = Path(os.path.normpath(self.folders[named[1]] / named[2]))
         if not path.is_file():
             self.errors.append(f"{where}: no such file: {name}")
             return None
@@ -157,11 +169,28 @@ class Check:
                 self.warnings.append(f"{where}: no picture")
 
 
+    def uncatalogued(self):
+        """What no entry names, as the catalog would name it."""
+        found = {}
+        for start, folder in [("", self.root), *((f"${name}/", path) for name, path in self.folders.items())]:
+            for p in sorted(folder.rglob("*")):
+                inside = p.relative_to(folder)
+                if (p.suffix.lower() in CATALOGUED_SUFFIXES and p.is_file() and p.resolve() not in self.used
+                        and not any(part.startswith(".") for part in inside.parts)):
+                    found.setdefault(p.resolve(), start + inside.as_posix())
+        return list(found.values())
+
+
 def main():
-    arguments = [a for a in sys.argv[1:] if a != "--uncatalogued"]
-    if len(arguments) != 1:
-        sys.exit(__doc__)
-    catalog = Path(arguments[0])
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--uncatalogued", action="store_true")
+    parser.add_argument("--folder", action="append", default=[], metavar="NAME=PATH")
+    parser.add_argument("catalog", type=Path)
+    arguments = parser.parse_args()
+    catalog = arguments.catalog
+    elsewhere = dict(f.split("=", 1) for f in arguments.folder if "=" in f)
+    if len(elsewhere) != len(arguments.folder):
+        parser.error("--folder needs NAME=PATH, each name once")
     try:
         text = catalog.read_text("utf-8")
         data = yaml.load(text, Loader)
@@ -179,7 +208,11 @@ def main():
                 message = "a variant has load or presets"
             print(f"error: {'/'.join(map(str, error.path)) or 'file'}: {message}")
         sys.exit(1)
-    check = Check(catalog)
+    folders = data.get("folders", {})
+    if unknown := elsewhere.keys() - folders.keys():
+        sys.exit(f"error: not in folders: {', '.join(sorted(unknown))}")
+    check = Check(catalog, folders | {name: Path(path).absolute() for name, path in elsewhere.items()})
+    check.errors += [f"folders: {name}: no such folder: {path}" for name, path in check.folders.items() if not path.is_dir()]
     ids = [p["id"] for p in data["programs"]]
     check.errors += [f"line {n}: the subset has no escapes, use single quotes: {line.strip()[:80]}"
                      for n, line in enumerate(text.splitlines(), 1) if re.match(r'\s*(- )?[a-z0-9-]+: "[^"]*\\', line)]
@@ -190,10 +223,8 @@ def main():
         print("warning:", line)
     for line in check.errors:
         print("error:", line)
-    if "--uncatalogued" in sys.argv:
-        rest = [p for p in sorted(check.root.rglob("*")) if p.is_file() and p.suffix.lower() in CATALOGUED_SUFFIXES
-                and p.resolve() not in check.used and not any(part.startswith(".") for part in p.parts)]
-        print(*[f"uncatalogued: {p.relative_to(check.root).as_posix()}" for p in rest], sep="\n")
+    if arguments.uncatalogued:
+        print(*[f"uncatalogued: {name}" for name in check.uncatalogued()], sep="\n")
     print(f"{len(ids)} programs, {len(check.errors)} errors, {len(check.warnings)} warnings")
     sys.exit(bool(check.errors))
 

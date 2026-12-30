@@ -45,7 +45,7 @@ read = json.loads(subprocess.run([tool, "json", file], check=True, capture_outpu
 with open(file, encoding="utf-8") as f:
     y = yaml.safe_load(f)
 wrong = [p["id"] for p, q in zip(y["programs"], read["programs"], strict=True) if expected(p) != q]
-if [list(c) for c in y["categories"].items()] != read["categories"] or any(y[k] != read[k] for k in ("catalog-id", "catalog-name")):
+if any([list(x) for x in y.get(k, {}).items()] != read[k] for k in ("folders", "categories")) or any(y[k] != read[k] for k in ("catalog-id", "catalog-name")):
     wrong.append("(the catalog's own keys)")
 print(f"{len(read['programs'])} programs, {len(wrong)} differ", *wrong)
 sys.exit(bool(wrong))

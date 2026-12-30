@@ -1,0 +1,797 @@
+# Program catalog of the TI-58, TI-58C and TI-59 examples of Calc-U-59, for the Vintage Catalog Browser.
+# The format: docs/program-catalog/catalog-format.md in the browser's repository, Vintage-Catalog-Browser.
+# The texts and pictures are beside this file, the programs in the sibling checkout of Calc-U ($examples).
+#
+# A preset holds the whole program, so no entry has `load`. `slot-1` names the module only where the program calls it.
+# Not here: assembly, debug, screentest and startup, which are for working on the emulator.
+
+format: vintage-program-catalog
+format-version: 1
+catalog-id: calc-u-59-examples
+catalog-name: Calc-U-59 examples
+description: The example programs that come with the emulator Calc-U-59
+
+folders:
+  examples: ../../../Calc-U/products/calc-u-59/examples
+
+categories:
+  games: Games
+  printing: Printing
+  pictures: Printer pictures
+  calculation: Calculation
+  fast-mode: Fast mode
+  quirks: Quirks of the calculators
+  tools: Tests and tools
+
+programs:
+
+  - id: life
+    name: Life
+    tagline: Conway's Game of Life on a field of ten by ten
+    abstract: |
+      Cells live, die and are born from one generation to the next. Every generation comes out of the printer in a
+      frame, a live cell as 0. The preset starts with a glider that flies into an eater.
+    details: |
+      The cells outside the field stay empty. With mutation, a random element is thrown into the field after each
+      printout; it takes part in the next generation but is not printed itself.
+
+      A full field took 5 minutes 57 seconds to compute and 2 minutes 20 seconds to print, says the article. The eater
+      has eaten the glider in generation 14, and there the preset stops the run.
+    outputs:
+      - file: historic/img/life.png
+        caption: The first two generations
+    instructions: historic/life.md
+    category: games
+    authors: [Joachim Dörges]
+    year: 1980
+    language: [de]
+    source: CHIP 9/1980, pages 37 to 39
+    requires:
+      machines: [TI-59]
+      printer: [PC-100C]
+    presets:
+      - $examples/historic/life.ti59
+    tested: [emulator]
+
+  - id: erdkundetest
+    name: Erdkundetest
+    tagline: A quiz in geography, in German
+    abstract: |
+      Two questions with three answers each. The printer asks them, tells you if you were right, and gives the points
+      at the end.
+    details: |
+      A number that is not 0 to 3 brings "NICHT MOGELN !!" (no cheating) and a second try. Both editions come from the
+      same article and are the same program with other questions.
+    instructions: historic/erdkundetest.md
+    category: games
+    authors: [Michael Hartstang]
+    year: 1980
+    language: [de]
+    source: CHIP 1/1980, page 44
+    variants:
+      - id: set-1
+        name: Fragesatz 1
+        tagline: Tananarivo and the oldest trees of the USA
+        outputs:
+          - file: historic/img/erdkundetest.png
+            caption: A game with both answers right
+        requires:
+          machines: [TI-59]
+          printer: [PC-100C]
+        presets:
+          - $examples/historic/erdkundetest.ti59
+        tested: [emulator]
+      - id: set-2
+        name: Fragesatz 2
+        tagline: A planetoid and the farms of the USA
+        outputs:
+          - file: historic/img/erdkundetest-2.png
+            caption: A game with both answers right
+        requires:
+          machines: [TI-59]
+          printer: [PC-100C]
+        presets:
+          - $examples/historic/erdkundetest-2.ti59
+        tested: [emulator]
+
+  - id: calendar
+    name: Calendar
+    tagline: Nine programs that race to print the calendar of a year
+    abstract: |
+      Prints a year, month by month. In 1978 the readers of 52 Notes began to compete for the fastest program, and
+      from 34 minutes the time fell to less than a minute and a half. The presets print 2026.
+    details: |
+      The times are those of a real TI-59 with its printer, as published; only the one of 2026 was measured in the
+      emulator. The presets print at full speed, so you don't have to wait that long.
+    category: printing
+    language: [en]
+    variants:
+      - id: weinberger
+        name: Weinberger
+        tagline: 'The first one: 34 minutes for a year'
+        details: |
+          Each line fills seven registers with day numbers and turns them into print codes.
+        outputs:
+          - file: calendar/img/calendar-01-Weinberger.png
+            caption: The first two months of 2026
+        instructions: calendar/calendar-01-Weinberger.md
+        authors: [Jared Weinberger]
+        year: 1978
+        source: 52 Notes, volume 3 no. 5, May 1978
+        requires:
+          machines: [TI-59]
+          slot-1: [ML]
+          printer: [PC-100C]
+        presets:
+          - $examples/calendar/calendar-01-Weinberger.ti59
+        tested: [emulator]
+        known-problem: February 2026 gets a 29th day
+      - id: cargile-1
+        name: Cargile, May
+        tagline: 34 minutes, with lines around the names of the days
+        details: |
+          A counter to the base of seven, more or less, supplies the print code of the next day directly.
+        outputs:
+          - file: calendar/img/calendar-02-cargile.png
+            caption: The first two months of 2026
+        instructions: calendar/calendar-02-cargile.md
+        authors: [Lou Cargile]
+        year: 1978
+        source: 52 Notes, volume 3 no. 5, May 1978
+        requires:
+          machines: [TI-59]
+          slot-1: [ML]
+          printer: [PC-100C]
+        presets:
+          - $examples/calendar/calendar-02-cargile.ti59
+        tested: [emulator]
+      - id: vanderburgh-1
+        name: Vanderburgh, May
+        tagline: 26 minutes, and it checks the module first
+        details: |
+          One general routine packs the print buffer for every line.
+        outputs:
+          - file: calendar/img/calendar-03-vanderburgh.png
+            caption: The first two months of 2026
+        instructions: calendar/calendar-03-vanderburgh.md
+        authors: [Richard Vanderburgh]
+        year: 1978
+        source: 52 Notes, volume 3 no. 5, May 1978
+        requires:
+          machines: [TI-59]
+          slot-1: [ML]
+          printer: [PC-100C]
+        presets:
+          - $examples/calendar/calendar-03-vanderburgh.ti59
+        tested: [emulator]
+      - id: skillman
+        name: Skillman
+        tagline: 7 and a half minutes
+        details: |
+          Each register of a block holds the print code of one day, and any line is packed from them.
+        outputs:
+          - file: calendar/img/calendar-04-skillman.png
+            caption: The first two months of 2026
+        instructions: calendar/calendar-04-skillman.md
+        authors: [Bill Skillman]
+        year: 1978
+        source: 52 Notes, volume 3 no. 6, June 1978
+        requires:
+          machines: [TI-59]
+          slot-1: [ML]
+          printer: [PC-100C]
+        presets:
+          - $examples/calendar/calendar-04-skillman.ti59
+        tested: [emulator]
+      - id: vanderburgh-2
+        name: Vanderburgh, June
+        tagline: Just under 5 minutes
+        details: |
+          Two days in each register, after an idea of Maurice Swinnen. The hierarchy registers fill the print buffer
+          directly.
+        outputs:
+          - file: calendar/img/calendar-05-vanderburgh.png
+            caption: The first two months of 2026
+        instructions: calendar/calendar-05-vanderburgh.md
+        authors: [Richard Vanderburgh]
+        year: 1978
+        source: 52 Notes, volume 3 no. 6, June 1978
+        requires:
+          machines: [TI-59]
+          slot-1: [ML]
+          printer: [PC-100C]
+        presets:
+          - $examples/calendar/calendar-05-vanderburgh.ti59
+        tested: [emulator]
+      - id: cargile-2
+        name: Cargile, July
+        tagline: 2 minutes 57 seconds
+        details: |
+          The "2-trick": the integer part of an entry is also the step to the next one.
+        outputs:
+          - file: calendar/img/calendar-06-cargile.png
+            caption: The first two months of 2026
+        instructions: calendar/calendar-06-cargile.md
+        authors: [Lou Cargile]
+        year: 1978
+        source: 52 Notes, volume 3 no. 7, July 1978
+        requires:
+          machines: [TI-59]
+          slot-1: [ML]
+          printer: [PC-100C]
+        presets:
+          - $examples/calendar/calendar-06-cargile.ti59
+        tested: [emulator]
+      - id: galidas
+        name: Galidas
+        tagline: 2 minutes 39 seconds
+        details: |
+          One division gives the number of full rows and the day on which the next month starts.
+        outputs:
+          - file: calendar/img/calendar-07-calidas.png
+            caption: The first two months of 2026
+        instructions: calendar/calendar-07-calidas.md
+        authors: [Panos Galidas]
+        year: 1978
+        source: 52 Notes, volume 3 no. 9, September 1978
+        requires:
+          machines: [TI-59]
+          slot-1: [ML]
+          printer: [PC-100C]
+        presets:
+          - $examples/calendar/calendar-07-calidas.ti59
+        tested: [emulator]
+      - id: acosta
+        name: Acosta
+        tagline: 1 minute 23 seconds, in fast mode
+        details: |
+          Fast mode, and the program calculates on while the printer prints.
+        outputs:
+          - file: calendar/img/calendar-08-acosta.png
+            caption: The first two months of 2026
+        instructions: calendar/calendar-08-acosta.md
+        authors: [Patrick Acosta]
+        year: 1984
+        source: TI PPC Notes, volume 9 no. 2, March 1984
+        requires:
+          machines: [TI-59]
+          slot-1: [ML]
+          printer: [PC-100C]
+        presets:
+          - $examples/calendar/calendar-08-acosta.ti59
+        tested: [emulator]
+      - id: dispatch
+        name: Dispatch
+        tagline: 1 minute 16 seconds, the fastest one
+        details: |
+          A late entry. Each month holds the address of a routine that prepares the change to it. It prints the same
+          lines as the program of Patrick Acosta.
+        outputs:
+          - file: calendar/img/calendar-09-dispatch.png
+            caption: The first two months of 2026
+        instructions: calendar/calendar-09-dispatch.md
+        year: 2026
+        requires:
+          machines: [TI-59]
+          printer: [PC-100C]
+        presets:
+          - $examples/calendar/calendar-09-dispatch.ti59
+        tested: [emulator]
+
+  - id: character-table
+    name: Character table
+    tagline: Prints all characters of the printer PC-100
+    abstract: |
+      The 64 characters with the two digits of their codes. The fast one uses the fast mode of the calculator.
+    category: printing
+    language: [en]
+    variants:
+      - id: normal
+        name: Normal
+        tagline: 16 seconds, without tricks
+        details: |
+          Each row is the one before plus a fixed number for each part of the print buffer. The program adds it with
+          HIR, an instruction that no key enters.
+        outputs:
+          - file: img/characters.png
+            caption: The table
+        instructions: characters.md
+        requires:
+          machines: [TI-59]
+          printer: [PC-100C]
+        presets:
+          - $examples/characters.ti59
+        tested: [emulator]
+      - id: fast-mode
+        name: Fast mode
+        tagline: A program that starts itself from its magnetic card
+        details: |
+          Entering the fast mode clears the whole memory, so the program has to come from a card, twice. The preset
+          plays all three steps: card, `RST` `R/S`, card. Afterwards, `RST` and `A` print the table at the normal
+          speed, for comparison.
+        outputs:
+          - file: historic/img/characters-fastmode.png
+            caption: The extended table, with rows 8 and 9
+        authors: [K.-J. Meusch]
+        year: 1980
+        source: TI PPC Notes, volume 5 no. 9/10, 1980
+        requires:
+          machines: [TI-59]
+          slot-1: [ML]
+          printer: [PC-100C]
+        presets:
+          - $examples/historic/characters-fastmode.ti59
+        tested: [emulator]
+
+  - id: key-codes
+    name: Key codes
+    tagline: Prints all key codes, with what they are called
+    abstract: |
+      A program that writes every code from 00 to 99 into its own step 478 and lists that step.
+    outputs:
+      - file: historic/img/keycodes.png
+        caption: The first codes
+    instructions: historic/keycodes.md
+    category: printing
+    authors: [Jared Weinberger]
+    year: 1980
+    source: TI PPC Notes, volume 5 no. 4/5, 1980
+    requires:
+      machines: [TI-59]
+      printer: [PC-100C]
+    presets:
+      - $examples/historic/keycodes.ti59
+    tested: [emulator]
+
+  - id: switzerland
+    name: Switzerland
+    tagline: The outline of the country, on the printer
+    abstract: |
+      The borders of Switzerland in 41 lines. Each line is cut off after two of its seven rows of dots, so they join
+      without a gap.
+    details: |
+      Written by the tool ti59-printer-art, which fits a drawing to the parts of characters that the printer interrupt
+      leaves: only the first two of their seven rows of dots.
+
+      The preset prints at full speed. A real printer takes about 1 minute 25 seconds.
+    outputs:
+      - file: img/switzerland.png
+        caption: The whole print
+    category: pictures
+    requires:
+      machines: [TI-59]
+      printer: [PC-100C]
+    presets:
+      - $examples/switzerland.ti59
+    tested: [emulator]
+
+  - id: globe
+    name: Globe
+    tagline: The earth, on the printer
+    abstract: |
+      The earth with its continents, in 52 lines. The picture is too large for the memory, so two of its three parts
+      come from magnetic cards.
+    details: |
+      Written by the tool ti59-printer-art, which fits a drawing to the parts of characters that the printer interrupt
+      leaves: only the first two of their seven rows of dots.
+
+      The preset has the cards with it and feeds them itself.
+    outputs:
+      - file: img/globe-print.png
+        caption: The whole print
+    category: pictures
+    requires:
+      machines: [TI-59]
+      printer: [PC-100C]
+    presets:
+      - $examples/globe-print.ti59
+    tested: [emulator]
+
+  - id: picard
+    name: Picard
+    tagline: The captain covers his face, printed sideways
+    abstract: |
+      The gesture of Captain Picard as a line drawing in 23 lines. Turn the paper to look at it.
+    details: |
+      Written by the tool ti59-printer-art, which fits a drawing to the parts of characters that the printer interrupt
+      leaves: only the first two of their seven rows of dots.
+    outputs:
+      - file: img/picard.png
+        caption: As it comes out of the printer
+    category: pictures
+    requires:
+      machines: [TI-59]
+      printer: [PC-100C]
+    presets:
+      - $examples/picard.ti59
+    tested: [emulator]
+
+  - id: texas-print
+    name: Texas
+    tagline: The outline of Texas, a picture from 1982
+    abstract: |
+      One of the first high-resolution pictures of the PC-100. It cuts lines off while they print, with a code that no
+      key enters.
+    details: |
+      A long series of keys turns step 008 into the code 1F. The calculator then jumps into the end of its own
+      printing routine, which tells the printer that the line is finished. The preset presses all the keys; its
+      comments explain each of them.
+    outputs:
+      - file: historic/img/texas-print.png
+        caption: The whole print
+    category: pictures
+    authors: [Frank Dever]
+    year: 1982
+    source: PPX Exchange, March/April 1982, front page
+    requires:
+      machines: [TI-59]
+      slot-1: [ML]
+      printer: [PC-100C]
+    presets:
+      - $examples/historic/texas-print.ti59
+    tested: [emulator]
+
+  - id: fast-grafik-3d-plot
+    name: Fast Grafik 3D Plot
+    tagline: Plots a function of x and y in three dimensions
+    abstract: |
+      Draws the surface z = f(x, y) with hidden points left out, at any angle and on one or more strips of paper. The
+      preset plots z = 12/(1 + x² + y²).
+    details: |
+      The program has two parts. The first one asks for the values, the second one plots, in fast mode and with the
+      printer interrupt. Peter Poloczek revised a program by Josef Schnieder.
+
+      On a real calculator, 870 values take about an hour. The preset answers all questions, prepares the second part
+      and plots at full speed.
+    outputs:
+      - file: historic/img/fast-grafik-3d-plot.png
+        caption: The function of the preset, printed sideways
+    instructions: historic/fast-grafik-3d-plot.md
+    category: pictures
+    authors: [Peter Poloczek, Josef Schnieder]
+    year: 1983
+    language: [de]
+    source: TI PPC Notes, volume 8 no. 2, 1983, page 11
+    requires:
+      machines: [TI-59]
+      slot-1: [ML]
+      printer: [PC-100C]
+    presets:
+      - $examples/historic/fast-grafik-3d-plot.ti59
+    tested: [emulator]
+
+  - id: stars-and-stripes
+    name: Stars and Stripes
+    tagline: The flag of the USA, once you have pressed all the keys
+    abstract: |
+      A demonstration of the graphics of the PC-100. The preparation is long, so the program first prints which keys
+      to press. The preset does that and leaves the rest to you, as its author wanted.
+    outputs:
+      - file: historic/img/stars-and-stripes.png
+        caption: The flag, after all the keys
+    instructions: historic/stars-and-stripes.md
+    category: pictures
+    authors: [Richard Snow]
+    year: 1981
+    language: [en]
+    source: TI PPC Notes, volume 6 no. 4/5, 1981, page 8
+    requires:
+      machines: [TI-59]
+      slot-1: [ML]
+      printer: [PC-100C]
+    presets:
+      - $examples/historic/stars-and-stripes.ti59
+    tested: [emulator]
+
+  - id: printer-interrupt
+    name: Printer interrupt
+    tagline: Stops the printer in the middle of a line
+    abstract: |
+      The trick behind the printer pictures. A code that no key enters tells the printer that a line is finished while
+      it still prints, so only the upper rows of its dots are on the paper.
+    category: pictures
+    language: [en]
+    variants:
+      - id: smallest
+        name: Smallest form
+        tagline: Prints A0 twice, whole and cut off
+        details: |
+          A shorter way to the code than in the programs of 1982. The comments of the preset explain every step.
+        outputs:
+          - file: img/printer-interrupt.png
+            caption: A0, whole and after two rows
+        requires:
+          machines: [TI-59]
+          printer: [PC-100C]
+        presets:
+          - $examples/printer-interrupt.ti59
+        tested: [emulator]
+      - id: character-table
+        name: Character table
+        tagline: Every row of characters twice, whole and cut off
+        outputs:
+          - file: historic/img/printer-quirks.png
+            caption: The table
+        authors: [Dave Leising]
+        year: 1982
+        source: PPX Exchange, March/April 1982, page 5
+        requires:
+          machines: [TI-59]
+          slot-1: [ML]
+          printer: [PC-100C]
+        presets:
+          - $examples/historic/printer-quirks.ti59
+        tested: [emulator]
+
+  - id: sum
+    name: Sum of N numbers
+    tagline: Adds the numbers from 1 to N, one by one
+    abstract: |
+      Type a number and press A: 5 gives 15. The program takes the long way on purpose, so it also shows how fast a
+      calculator is.
+    instructions: sum.md
+    category: calculation
+    requires:
+      machines: [TI-59]
+    presets:
+      - $examples/sum.ti59
+    tested: [emulator]
+
+  - id: base-conversion
+    name: Integer base conversion
+    tagline: Converts whole numbers from one base to another
+    abstract: |
+      From any base to any other, by way of the decimal system: the hexadecimal 2A0 becomes the binary 1010100000.
+    instructions: historic/Integer-Base-Conversion.md
+    category: calculation
+    year: 1980
+    source: Computer Design, volume 19 no. 5, 1980, pages 202 to 207
+    requires:
+      machines: [TI-59]
+    presets:
+      - $examples/historic/Integer-Base-Conversion.ti59
+    tested: [emulator]
+
+  - id: frequency-transformation
+    name: Frequency Transformation
+    tagline: For the design of digital filters
+    abstract: |
+      Works out the values of a normalized low-pass filter from the frequencies fₚ, fₐ and fₛ, for use with printed
+      design tables.
+    details: |
+      From the book "Design Tables for Discrete Time Normalized Low-Pass Filters" (Artech House), pages 23 to 26. The
+      listing and its explanation are [here](https://www.hpmuseum.org/forum/attachment.php?aid=17085). fₚ goes to `A`,
+      fₐ to `B` and fₛ to `C`.
+    category: calculation
+    year: 1986
+    source: 'https://www.hpmuseum.org/forum/thread-25021.html'
+    requires:
+      machines: [TI-59]
+      slot-1: [ML]
+    presets:
+      - $examples/historic/Frequency-Transformation.ti59
+
+  - id: fast-mode
+    name: Fast mode
+    tagline: Works out 69! in little more than half the time
+    abstract: |
+      In a mode that Texas Instruments never described, the calculator leaves out everything between two steps that it
+      can do without. The program multiplies the numbers up to 69, the largest factorial that fits.
+    details: |
+      The program of the PPC club needs about 24 seconds on a TI-59 in fast mode and 44 in the normal one, measured in
+      the emulator. A run in fast mode shows nothing, and R/S can't stop it.
+    category: fast-mode
+    variants:
+      - id: ppc
+        name: PPC, TI-59
+        tagline: The way that the TI PPC club found
+        instructions: historic/fastmode.md
+        requires:
+          machines: [TI-59]
+        presets:
+          - $examples/historic/fastmode.ti59
+        tested: [emulator]
+      - id: ppc-ti58
+        name: PPC, TI-58
+        tagline: The same way on the TI-58
+        instructions: historic/fastmode.md
+        requires:
+          machines: [TI-58]
+        presets:
+          - $examples/historic/fastmode.ti58
+        tested: [emulator]
+      - id: sst
+        name: With SST
+        tagline: The shortest known way, and it starts by itself
+        details: |
+          The preset puts 1.000000000002 into the display and executes one step with `GTO` `007` `SST` `0` `STO`. The
+          result, 1.7112245 98, appears after about 23 seconds.
+        requires:
+          machines: [TI-59]
+        presets:
+          - $examples/fastmode-sst.ti59
+        tested: [emulator]
+
+  - id: fast-mode-four-zeros
+    name: Fast mode with four zeros
+    tagline: A mistyped program that confuses the calculator
+    abstract: |
+      Five zeros belong at the start of this program. With only four, the TI-59 goes astray, and Calc-U-59 with it: a
+      good test for an emulator.
+    details: |
+      An early tester mistyped the program of Bob Arendt. A real TI-59 shows the same step, 5281 09. The TI-58C has
+      another ROM and does not fall into this trap.
+    instructions: historic/FastMode_Zero4.md
+    category: quirks
+    authors: [Bob Arendt]
+    year: 1981
+    source: 'TI PPC Notes, volume 6 no. 6/7, 1981, article "Fast Mode"'
+    requires:
+      machines: [TI-59]
+      slot-1: [ML]
+    presets:
+      - $examples/historic/FastMode_Zero4.ti59
+    tested: [emulator]
+
+  - id: firmware
+    name: Firmware listing
+    tagline: Lets the TI-59 show codes of its own ROM
+    abstract: |
+      A strange series of keys, described in a letter of 1980, opens the ROM of the calculator to its program mode.
+      The preset presses them and ends at step 000 with the code 82.
+    instructions: historic/firmware.md
+    category: quirks
+    authors: [Maurice Swinnen]
+    year: 1980
+    requires:
+      machines: [TI-59]
+      slot-1: [ML]
+    presets:
+      - $examples/historic/firmware.ti59
+    tested: [emulator]
+
+  - id: repartition
+    name: Repartitioning the TI-58C
+    tagline: Reaches the 32 hidden steps of the TI-58C
+    abstract: |
+      The TI-58C keeps its partition and number format in a register that no program should see. Whoever changes it
+      gets 32 more steps or four more data registers.
+    details: |
+      The first 13 digits of the register hold ln(10). If they are not there when the calculator is switched on, it
+      clears its whole memory. The comments of the preset hold the article and its table of partitions.
+    category: quirks
+    authors: [Patrick W. Acosta]
+    year: 1980
+    source: TI PPC Notes, volume 5 no. 7, 1980
+    requires:
+      machines: [TI-58C]
+    optional:
+      printer: [PC-100C]
+    presets:
+      - $examples/historic/repartition.ti58c
+    tested: [emulator]
+
+  - id: trace-quirk
+    name: Trace quirk
+    tagline: Turns the TRACE mode of the printer on with a few keys
+    abstract: |
+      Found by John Miranda, then 14 years old. The calculator goes to step 7993, which it does not have, and the
+      printer begins to print every step.
+    instructions: historic/trace-quirk.md
+    category: quirks
+    authors: [John Miranda]
+    year: 1981
+    source: TI PPC Notes, volume 6 no. 4/5, 1981, page 17
+    requires:
+      machines: [TI-58]
+      printer: [PC-100C]
+    presets:
+      - $examples/historic/trace-quirk.ti58
+    tested: [emulator]
+
+  - id: diagnostic
+    name: Diagnostic
+    tagline: The test card of Texas Instruments
+    abstract: |
+      The program of the diagnostic card that came with the calculator. If everything is well, the display ends with
+      -.8888888888, which is also printed.
+    category: tools
+    language: [en]
+    variants:
+      - id: ti59
+        name: TI-59
+        tagline: Both sides of the card; the preset starts it
+        requires:
+          machines: [TI-59]
+        optional:
+          printer: [PC-100C]
+        presets:
+          - $examples/diag.ti59
+        tested: [emulator]
+      - id: ti58
+        name: TI-58
+        tagline: Shortened to fit; press E to start
+        requires:
+          machines: [TI-58]
+        optional:
+          printer: [PC-100C]
+        presets:
+          - $examples/diag.ti58
+        tested: [emulator]
+
+  - id: ram-test
+    name: RAM test
+    tagline: Looks for faults in the memory
+    abstract: |
+      Writes numbers into the registers, reads them back and prints what is different.
+    category: tools
+    language: [en]
+    variants:
+      - id: short
+        name: 598-TEST-1
+        tagline: Three minutes; press A to start
+        instructions: ram_test.md
+        requires:
+          machines: [TI-59]
+          printer: [PC-100C]
+        presets:
+          - $examples/ram_test.ti59
+        tested: [emulator]
+      - id: full
+        name: MEM. TEST
+        tagline: All 100 registers with ten numbers, in fast mode
+        outputs:
+          - file: historic/img/ram-test-full-fast.png
+            caption: A memory without faults
+        instructions: historic/ram_test_full_fast.md
+        authors: [George Thomson]
+        source: TI PPC Notes, volume 9 no. 5, page 3
+        requires:
+          machines: [TI-59]
+          printer: [PC-100C]
+        presets:
+          - $examples/historic/ram_test_full_fast.ti59
+        tested: [emulator]
+
+  - id: pdcm
+    name: PDCM
+    tagline: An operating system that swaps magnetic cards
+    abstract: |
+      Programs can be larger than the memory: PDCM asks for the card with the program part or the data register that
+      is needed, checks that it is the right one and reads it. In the demonstration, one part writes squares to three
+      cards, and another one reads them back.
+    details: |
+      The memory is limited only by the stack of cards. Each card has a number, which PDCM shows before you feed it.
+      The listing follows the corrections that the author published two months later. The demonstration is new,
+      readers had asked for one.
+    category: tools
+    authors: [Horst Umlauf]
+    year: 1979
+    source: CHIP 8/1979, pages 40 to 44, and CHIP 10/1979, page 12
+    variants:
+      - id: demo
+        name: Demonstration
+        tagline: Runs by itself, with all its cards
+        outputs:
+          - file: historic/img/pdcm-card-tricks.png
+            caption: The squares of 20, 40 and 60, and the end
+        instructions: $examples/historic/PDCM.md
+        requires:
+          machines: [TI-59]
+          printer: [PC-100C]
+        presets:
+          - $examples/historic/pdcm-card-tricks.ti59
+        tested: [emulator]
+      - id: cards
+        name: Make the cards
+        tagline: Writes the two system cards, for working with PDCM yourself
+        details: |
+          The cards go into the save folder of Calc-U-59. If you have changed them there, a second start writes them
+          anew.
+        instructions: $examples/historic/PDCM-Emulator.md
+        requires:
+          machines: [TI-59]
+          printer: [PC-100C]
+        presets:
+          - $examples/historic/pdcm-make-cards.ti59
+        tested: [emulator]

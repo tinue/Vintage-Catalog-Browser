@@ -10,6 +10,11 @@
     "catalog-id": {"$ref": "#/$defs/id"},
     "catalog-name": {"$ref": "#/$defs/line"},
     "description": {"$ref": "#/$defs/line"},
+    "folders": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {"type": "string", "pattern": "^[^\\\\$][^\\\\]*$"}
+    },
     "categories": {
       "type": "object",
       "propertyNames": {"$ref": "#/$defs/id"},

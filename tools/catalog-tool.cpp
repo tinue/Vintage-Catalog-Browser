@@ -61,7 +61,8 @@ static QJsonObject work(const Work& w) {
 }
 
 static QJsonObject json(const Catalog& c) {
-    QJsonArray categories, programs;
+    QJsonArray folders, categories, programs;
+    for (const Folder& x : c.folders) folders.append(QJsonArray{x.name, x.path});
     for (const Category& x : c.categories) categories.append(QJsonArray{x.id, x.heading});
     for (const Program& p : c.programs) {
         QJsonArray variants;
@@ -80,7 +81,7 @@ static QJsonObject json(const Catalog& c) {
             {"screenshots", pictures(p.screenshots)}, {"outputs", pictures(p.outputs)}, {"documents", documents(p.documents)},
             {"variants", variants}, {"rating", p.rating}});
     }
-    return {{"catalog-id", c.id}, {"catalog-name", c.name}, {"description", c.description}, {"categories", categories}, {"programs", programs}};
+    return {{"catalog-id", c.id}, {"catalog-name", c.name}, {"description", c.description}, {"folders", folders}, {"categories", categories}, {"programs", programs}};
 }
 
 int main(int argc, char** argv) {

@@ -433,6 +433,25 @@ private slots:
         QVERIFY(edits::writable("PRINT \"it's\"") && edits::writable("../x  y.bas"));
         QVERIFY(!edits::writable("\"it's\": 1") && !edits::writable("a\nb") && !edits::writable(""));
     }
+    void folders() {
+        const QByteArray t = Fixture::text().replace("categories:\n", "folders:\n  far: ../far/programs\n  far-img: ../far/programs/img\n  mine: ~/mine\ncategories:\n")
+                                 .replace("      - basic: snake.bas\n      - type", "      - basic: $far/a/snake.bas\n      - type");
+        Catalog k;
+        QString error;
+        QVERIFY2(Catalog::parse(t, fx.file(), &k, &error), qPrintable(error));
+        QCOMPARE(k.path("$far/a/snake.bas"), k.path("../far/programs/a/snake.bas"));
+        QCOMPARE(k.path("$mine/x.bas"), QDir::homePath() + "/mine/x.bas");
+        QCOMPARE(k.path("$other/x.bas"), fx.at("$other/x.bas"));   // no such name
+        // The closest one, and the catalog's own folder before all of them
+        for (const char* name : {"$far/a/snake.bas", "$far-img/a.png", "$mine/x.bas", "snake.md", "img/a.png", "../far/program.bas"})
+            QCOMPARE(k.named(k.path(name)), name);
+        // Written without quotes
+        QVERIFY(edited(t, {{"snake", {}, {"instructions"}, edits::text("$far/a/snake.md")}}).contains("    instructions: $far/a/snake.md\n"));
+        for (const char* wrong : {"  Far: x\n", "  far: $mine/x\n"}) {
+            QVERIFY(!Catalog::parse(Fixture::text().replace("categories:\n", QByteArray("folders:\n") + wrong + "categories:\n"), fx.file(), &k, &error));
+            QVERIFY2(error.startsWith("line 6"), qPrintable(error));
+        }
+    }
     void formatAsInTheSchema() {
         QFile f(SCHEMA);
         QVERIFY(f.open(QIODevice::ReadOnly));

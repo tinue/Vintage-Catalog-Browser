@@ -14,7 +14,7 @@ namespace {
 // Whether YAML readers take it for this very text without quotes.
 bool plain(const QString& s) {
     static const QRegularExpression word("^(true|false|yes|no|on|off|null|y|n)$", QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression path("^(\\.\\.?/|/|~/)");
+    static const QRegularExpression path("^(\\.\\.?/|/|~/|\\$[a-z0-9-]+/)");
     return !s.isEmpty() && (s[0].isLetter() || path.match(s).hasMatch()) && !s.contains(": ") && !s.endsWith(':') && !s.contains(" #") &&
            !word.match(s).hasMatch();
 }

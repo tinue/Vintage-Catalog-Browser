@@ -119,9 +119,16 @@ struct Category {
     bool operator==(const Category&) const = default;
 };
 
+// A name for a folder (§1): `$name/` starts a path there.
+struct Folder {
+    QString name, path;   // as the catalog says it
+    bool operator==(const Folder&) const = default;
+};
+
 struct Catalog {
     QString file;     // absolute, with '/'
     QString id, name, description;   // `id`: `catalog-id`
+    QList<Folder> folders;
     QList<Category> categories;
     QList<Program> programs;
 
@@ -131,7 +138,7 @@ struct Catalog {
 
     // The absolute path of a file the catalog names.
     QString path(const QString& named) const;
-    // And back: how the catalog names a file, relative to its own folder.
+    // And back: how the catalog names a file: relative to its own folder, or for one outside, from the closest of `folders`.
     QString named(const QString& path) const;
     const Program* find(const QString& id) const;
     QStringList machines() const;   // all that are named, sorted

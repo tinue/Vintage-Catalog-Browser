@@ -389,6 +389,15 @@ Catalog catalog(const YamlNode& root) {
     if (!format::isId(c.id)) refuse(*k.find("catalog-id"), "\"catalog-id\" has other characters than a-z, 0-9 and -");
     c.name = k.needText("catalog-name");
     c.description = k.text("description");
+    if (const YamlNode* n = k.find("folders")) {
+        if (!n->isMap()) refuse(*n, "\"folders\" has no paths");
+        for (const auto& [key, folder] : n->map) {
+            const QString name = QString::fromStdString(key), path = Keys::string(folder, name);
+            if (!format::isId(name)) refuse(folder, QString("the folder \"%1\" has other characters than a-z, 0-9 and -").arg(name));
+            if (path.isEmpty() || path.startsWith('$')) refuse(folder, QString("the folder \"%1\" has no path of its own").arg(name));
+            c.folders.append({name, path});
+        }
+    }
     if (const YamlNode* n = k.find("categories")) {
         if (!n->isMap()) refuse(*n, "\"categories\" has no headings");
         for (const auto& [id, heading] : n->map)
@@ -434,11 +443,23 @@ bool Catalog::parse(const QByteArray& text, const QString& file, Catalog* out, Q
 
 QString Catalog::path(const QString& named) const {
     if (named.startsWith("~/")) return QDir::cleanPath(QDir::homePath() + named.mid(1));
+    for (const Folder& f : folders)
+        if (named.startsWith('$' + f.name + '/')) return QDir::cleanPath(path(f.path) + named.mid(f.name.size() + 1));
     return QDir::cleanPath(QFileInfo(file).dir().absoluteFilePath(named));
 }
 
 QString Catalog::named(const QString& path) const {
-    return QFileInfo(file).dir().relativeFilePath(QDir::fromNativeSeparators(path));
+    const QString full = QDir::cleanPath(QDir::fromNativeSeparators(path));
+    const QDir own = QFileInfo(file).dir();
+    if (full.startsWith(own.path() + '/')) return own.relativeFilePath(full);
+    QString best = own.relativeFilePath(full);
+    qsizetype closest = 0;
+    for (const Folder& f : folders)
+        if (const QString folder = this->path(f.path); folder.size() > closest && full.startsWith(folder + '/')) {
+            closest = folder.size();
+            best = '$' + f.name + full.mid(closest);
+        }
+    return best;
 }
 
 const Program* Catalog::find(const QString& id) const {

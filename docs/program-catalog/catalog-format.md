@@ -1,6 +1,6 @@
 # Program catalog format
 
-> **Draft 9, 2026-12-27.** Open points: §9.
+> **Draft 10, 2026-12-30.** Open points: §9.
 
 A program catalog describes a collection of programs for vintage pocket computers and calculators, so that software
 can browse it and load a program from it. It consists of:
@@ -15,7 +15,8 @@ may be passed on, so an entry needs no mark for it. The owner's own marks (§3.3
 published.
 
 [catalog.schema.json](catalog.schema.json) is the formal grammar. `check_catalog.py <file>` checks the grammar and
-the rules below that need the files; `--uncatalogued` also lists programs and PDF files that no entry names.
+the rules below that need the files; `--uncatalogued` also lists programs and PDF files that no entry names,
+in the folder of the catalog and in its `folders` (§1).
 
 ## 1. Syntax
 
@@ -26,6 +27,23 @@ Hex numbers are written `0xC0C5`: `&C0C5` as a value is an anchor in YAML. The s
 
 **Paths** use `/`. A relative path starts at the folder of the catalog file; an absolute path or `~/` reaches
 software elsewhere, and `..` is allowed. The spelling, upper and lower case included, is that of the file on disk.
+
+`folders` gives a name to a folder elsewhere, and a path that starts with `$` and that name starts there. When the
+catalog or the programs move, only the line in `folders` changes:
+
+```yaml
+folders:
+  examples: ../../../Calc-U/products/calc-u-1600/examples
+programs:
+  - id: hanoi
+    instructions: pc1600/basic/hanoi.md             # in the folder of the catalog
+    load:
+      - basic: $examples/pc1600/basic/hanoi.bas     # in the other one
+```
+
+A name has the characters `a-z`, `0-9` and `-`. Its folder is a path as above, but does not start with another name. The
+names hold for every path in the catalog, not for the links in a Markdown file. Software that writes a path uses the name
+for a file in such a folder, but not for one in the catalog's own folder.
 
 **Language.** The catalog's own text (names of categories, taglines, abstracts, details, captions) and new
 instructions are in English. Existing instructions and manuals keep their language; `language` of a document names
@@ -40,6 +58,7 @@ it (§6.1). The name of a program stays as its author wrote it.
 | `catalog-id` | yes | `a-z`, `0-9`, `-`; differs from the other catalogs and is never changed: software keeps what it knows about a program, such as how often it was launched, under this ID and the program's |
 | `catalog-name` | yes | Name of the collection |
 | `description` | no | One line |
+| `folders` | no | Name: folder, for paths that start with `$name/` (§1) |
 | `categories` | no | Category ID: heading, in the order to show them |
 | `programs` | yes | List of programs (§3) |
 
